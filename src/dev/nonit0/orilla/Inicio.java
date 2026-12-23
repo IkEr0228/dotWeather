@@ -16,17 +16,22 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.List;
 
 /** La app: el lago arriba, que se recorre con el dedo, y debajo los datos de la hora elegida. */
 public class Inicio extends Activity {
     private final Handler hilo = new Handler(Looper.getMainLooper());
     private Tiempo.Datos o;
+    private int sitio;
+    private List<Integer> sitios;
     /** Día elegido en la lista de Datos (-1, hoy) y minuto del día (-1, ahora). */
     private int dia = -1, minuto = -1;
     private int latido = 0, techoPx = 0, diaPintado = -9, horaPintada = -9;
     private int[] palPintada;
-    private boolean visible, bajando;
+    private boolean visible;
+    /** Sitio que se está bajando, o -1. */
+    private int bajando = -1;
     private int pase = -1;
 
     private Paisaje paisaje;
@@ -35,7 +40,7 @@ public class Inicio extends Activity {
     private LinearLayout contenido, tiraHoras, semana, mandos;
     private HorizontalScrollView tira;
     private TextView ahoraBoton, tituloDia, consejoT, consejoD, solT, lunaT, estado, actualizar, vacio;
-    private Pixel.Dibu gato, play, solD, lunaD;
+    private Pixel.Dibu gato, puntos, play, solD, lunaD;
     private Consejo consejo = new Consejo();
     private final List<View> celdas = new ArrayList<>();
     private final List<View> filas = new ArrayList<>();
@@ -61,6 +66,9 @@ public class Inicio extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         if (b != null) { dia = b.getInt("dia", -1); minuto = b.getInt("minuto", -1); }
+        if (b == null) delWidget(getIntent());
+        sitios = Sitio.todos(this);
+        sitio = Sitio.visto(this);
         int an = getResources().getDisplayMetrics().widthPixels, al = getResources().getDisplayMetrics().heightPixels;
         boolean ancho = an > al || an / getResources().getDisplayMetrics().density >= 700;
         int columna = ancho ? an * 9 / 20 : an;
@@ -106,16 +114,19 @@ public class Inicio extends Activity {
             return in;
         });
         setContentView(raiz);
-        o = Tiempo.datos(this);
+        o = Tiempo.datos(this, sitio);
         pinta();
     }
+    private void delWidget(Intent i) { if (i.hasExtra("sitio")) Sitio.mira(this, i.getIntExtra("sitio", 0)); }
 
     @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putInt("dia", dia); b.putInt("minuto", minuto); }
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); para(); dia = minuto = -1; sc.scrollTo(0, 0); }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); delWidget(i); para(); dia = minuto = -1; sc.scrollTo(0, 0); }
     @Override protected void onResume() {
         super.onResume();
         visible = true;
-        o = Tiempo.datos(this);
+        sitios = Sitio.todos(this);
+        if (sitio != Sitio.visto(this)) { sitio = Sitio.visto(this); dia = minuto = -1; sc.scrollTo(0, 0); }
+        o = Tiempo.datos(this, sitio);
         diaPintado = -9;
         pinta();
         paisaje.anima(true);
@@ -156,14 +167,15 @@ public class Inicio extends Activity {
     @Override protected void onDestroy() { super.onDestroy(); paisaje.cierra(); }
 
     private void actualiza(long caduca) {
-        if (bajando) return;
-        bajando = true;
+        if (bajando == sitio) return;
+        int mio = bajando = sitio;
         actualizar.setText("Actualizando…");
         new Thread(() -> {
-            boolean bien = Widget.refresca(getApplicationContext(), true, caduca);
-            Tiempo.Datos n = Tiempo.datos(this);
+            boolean bien = Widget.refresca(getApplicationContext(), Collections.singleton(mio), true, caduca);
+            Tiempo.Datos n = Tiempo.datos(this, mio);
             runOnUiThread(() -> {
-                bajando = false;
+                if (bajando == mio) bajando = -1;
+                if (sitio != mio) return;
                 o = n; diaPintado = -9;
                 actualizar.setText("Actualizar");
                 pinta();
@@ -172,15 +184,33 @@ public class Inicio extends Activity {
         }).start();
     }
 
+    private void cambia(int paso) {
+        int i = sitios.indexOf(sitio) + paso;
+        if (i < 0 || i >= sitios.size()) return;
+        para();
+        sitio = sitios.get(i);
+        Sitio.mira(this, sitio);
+        dia = minuto = -1; diaPintado = -9;
+        o = Tiempo.datos(this, sitio);
+        paisaje.entra(paso);
+        pinta();
+        actualizar.setText("Actualizar");
+        paisaje.announceForAccessibility(Tiempo.lugar(this, sitio));
+        actualiza(10 * Tiempo.MINUTO);
+    }
+
     // ---------- montaje ----------
     private FrameLayout escena() {
         FrameLayout f = new FrameLayout(this);
-        paisaje = new Paisaje(this, m -> { para(); minuto = m; pinta(); });
+        paisaje = new Paisaje(this, new Paisaje.Oyente() {
+            @Override public void elige(int m) { para(); minuto = m; pinta(); }
+            @Override public void otro(int paso) { cambia(paso); }
+        });
         f.addView(paisaje, new FrameLayout.LayoutParams(-1, -1));
         // El nombre de la ciudad lo escribe el paisaje; encima va su zona de toque
         View ciudad = new View(this);
         zonaCiudad = ciudad;
-        ciudad.setContentDescription("Cambiar de ciudad");
+        ciudad.setContentDescription("Tus sitios");
         ciudad.setAccessibilityDelegate(Pixel.COMO_BOTON);
         ciudad.setOnClickListener(v -> ciudad());
         f.addView(ciudad, new FrameLayout.LayoutParams(columna(95), Math.max(dp(48), 30 * Pixel.s)));
@@ -191,6 +221,7 @@ public class Inicio extends Activity {
         ahoraBoton.setMinHeight(dp(48));
         mandos.addView(ahoraBoton);
         mandos.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        puntos = new Pixel.Dibu(this, w -> Dibujo.puntos(sitios.size(), sitios.indexOf(sitio)));
         FrameLayout pb = new FrameLayout(this);
         pb.setBackground(new Pixel.Marco(Pixel.Marco.BOTON));
         pb.setContentDescription("Pasar el día entero");
@@ -209,6 +240,10 @@ public class Inicio extends Activity {
         p.leftMargin = p.rightMargin = 12 * Pixel.s;
         p.bottomMargin = 46 * Pixel.s;
         f.addView(mandos, p);
+        // Los puntos van centrados en la pantalla, a la altura de los mandos
+        FrameLayout.LayoutParams pu = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        pu.bottomMargin = 46 * Pixel.s + dp(24) - 3 * Pixel.s;
+        f.addView(puntos, pu);
         return f;
     }
 
@@ -324,7 +359,7 @@ public class Inicio extends Activity {
         pie.addView(actualizar, new LinearLayout.LayoutParams(0, -2, 1));
         LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(0, -2, 1);
         q.leftMargin = dp(8);
-        pie.addView(Pixel.boton(this, "Ajustes", false, v -> ciudad()), q);
+        pie.addView(Pixel.boton(this, "Sitios y ajustes", false, v -> ciudad()), q);
         contenido.addView(pie, mide(12));
         TextView cred = Pixel.texto(this, "Datos de Open-Meteo.com (CC BY 4.0) y CAMS", 17, Pixel.SUAVE);
         cred.setGravity(Gravity.CENTER_VERTICAL);
@@ -343,9 +378,12 @@ public class Inicio extends Activity {
         long ahora = System.currentTimeMillis();
         int hoy = hoy(), d = dia >= 0 && o != null && o.vale(dia) ? dia : hoy;
         if (o != null && d != hoy && minuto < 0) minuto = 12 * 60;
-        Tiempo.Foto f = Tiempo.foto(this, o, d, minuto, ahora);
+        Tiempo.Foto f = Tiempo.foto(this, sitio, o, d, minuto, ahora);
         Pixel.pal = Escena.PALETAS[Escena.paleta(f.estado)];
         paisaje.pon(f, techoPx);
+        paisaje.vecinos(sitios.indexOf(sitio) > 0, sitios.indexOf(sitio) < sitios.size() - 1);
+        puntos.setVisibility(sitios.size() > 1 ? View.VISIBLE : View.GONE);
+        puntos.requestLayout(); puntos.invalidate();
         play.invalidate();
         boolean hay = f.estado.hayDatos;
         for (View v : conDatos) v.setVisibility(hay ? View.VISIBLE : View.GONE);

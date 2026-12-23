@@ -232,4 +232,15 @@ public final class Dibujo {
         if (punto >= 0) c.rect(Math.round(punto * (w - 3)), 0, 3, 4, 5);
         return c;
     }
+
+    /** Un punto por sitio, con el que se está viendo en claro y más grande. */
+    static Cuadro puntos(int n, int cual) {
+        Cuadro c = new Cuadro(Math.max(1, n * 7), 7);
+        for (int i = 0; i < n; i++) {
+            int x = i * 7 + 1;
+            if (i == cual) c.rect(x, 1, 5, 5, 0).rect(x + 1, 0, 3, 7, 0).rect(x - 1, 2, 7, 3, 0).rect(x, 2, 5, 3, 5).rect(x + 1, 1, 3, 5, 5);
+            else c.rect(x, 1, 5, 5, 0).rect(x + 1, 2, 3, 3, 4);
+        }
+        return c;
+    }
 }

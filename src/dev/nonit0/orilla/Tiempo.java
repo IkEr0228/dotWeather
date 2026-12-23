@@ -14,25 +14,31 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** Lugar elegido, descarga de Open-Meteo y lectura de los datos guardados. */
+/** Datos de cada sitio: lugar, descarga de Open-Meteo y lectura de los datos guardados. */
 final class Tiempo {
     static final long MINUTO = 60_000L, HORA = 60 * MINUTO;
     /** Sube cuando la descarga trae campos nuevos, para no usar datos viejos incompletos. */
     static final int ESQUEMA = 2;
 
-    static boolean caducado(Context c, long caduca) {
-        long edad = System.currentTimeMillis() - prefs(c).getLong("bajado", 0);
-        return edad > caduca || edad < 0 || prefs(c).getInt("esquema", 0) != ESQUEMA;
+    static boolean caducado(Context c, int s, long caduca) {
+        long edad = System.currentTimeMillis() - prefs(c, s).getLong("bajado", 0);
+        return edad > caduca || edad < 0 || prefs(c, s).getInt("esquema", 0) != ESQUEMA;
     }
 
-    static SharedPreferences prefs(Context c) { return c.getSharedPreferences("orilla", Context.MODE_PRIVATE); }
-    static String lugar(Context c) { return prefs(c).getString("lugar", "Madrid"); }
+    static SharedPreferences prefs(Context c, int s) { return c.getSharedPreferences(s == 0 ? "orilla" : "sitio" + s, Context.MODE_PRIVATE); }
+    static String lugar(Context c, int s) { return prefs(c, s).getString("lugar", "Madrid"); }
 
-    static void guardaLugar(Context c, String nombre, double lat, double lon) {
-        prefs(c).edit().putString("lugar", nombre)
-            .putString("lat", String.format(Locale.ROOT, "%.2f", lat))
-            .putString("lon", String.format(Locale.ROOT, "%.2f", lon))
+    static void guardaLugar(Context c, int s, String nombre, double lat, double lon) {
+        prefs(c, s).edit().putString("lugar", nombre)
+            .putString("lat", dosCifras(lat))
+            .putString("lon", dosCifras(lon))
             .remove("datos").remove("aire").remove("bajado").remove("elegida").commit();
+    }
+
+    private static String dosCifras(double g) { return String.format(Locale.ROOT, "%.2f", g); }
+    static boolean esAqui(Context c, int s, double lat, double lon) {
+        SharedPreferences p = prefs(c, s);
+        return dosCifras(lat).equals(p.getString("lat", "")) && dosCifras(lon).equals(p.getString("lon", ""));
     }
 
     static String baja(String url) throws IOException {
@@ -50,16 +56,16 @@ final class Tiempo {
     }
 
     /** Baja la previsión y la guarda. Devuelve false si no se ha podido. */
-    static synchronized boolean actualiza(Context c) {
-        SharedPreferences p = prefs(c);
+    static boolean actualiza(Context c, int s) {
+        SharedPreferences p = prefs(c, s);
         String lat = p.getString("lat", "40.42"), lon = p.getString("lon", "-3.70"), donde = "latitude=" + lat + "&longitude=" + lon;
         try {
-            String s = baja("https://api.open-meteo.com/v1/forecast?" + donde
+            String t = baja("https://api.open-meteo.com/v1/forecast?" + donde
                 + "&current=temperature_2m,weather_code&hourly=temperature_2m,weather_code,apparent_temperature,relative_humidity_2m,"
                 + "dew_point_2m,precipitation_probability,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl,visibility,uv_index"
                 + "&daily=sunrise,sunset,temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max"
                 + "&timezone=auto&timeformat=unixtime&past_days=1&forecast_days=8");
-            new JSONObject(s).getJSONObject("hourly").getJSONArray("temperature_2m").getDouble(0);
+            new JSONObject(t).getJSONObject("hourly").getJSONArray("temperature_2m").getDouble(0);
             String aire = null;
             try {
                 aire = baja("https://air-quality-api.open-meteo.com/v1/air-quality?" + donde
@@ -68,7 +74,7 @@ final class Tiempo {
             } catch (IOException | JSONException e) { aire = null; /* sin aire hoy; el resto vale igual */ }
             // Si han cambiado de ciudad mientras bajaba, estos datos ya no valen
             if (!lat.equals(p.getString("lat", "40.42")) || !lon.equals(p.getString("lon", "-3.70"))) return false;
-            SharedPreferences.Editor e = p.edit().putString("datos", s).putLong("bajado", System.currentTimeMillis()).putInt("esquema", ESQUEMA);
+            SharedPreferences.Editor e = p.edit().putString("datos", t).putLong("bajado", System.currentTimeMillis()).putInt("esquema", ESQUEMA);
             if (aire != null) e.putString("aire", aire);
             e.commit();
             return true;
@@ -148,31 +154,32 @@ final class Tiempo {
         }
     }
 
-    static Datos datos(Context c) {
-        try { return new Datos(prefs(c)); } catch (JSONException | RuntimeException e) { return null; }
+    static Datos datos(Context c, int s) {
+        try { return new Datos(prefs(c, s)); } catch (JSONException | RuntimeException e) { return null; }
     }
 
     /** Lo que se enseña en un momento dado. */
     static final class Foto {
         final Escena.Estado estado = new Escena.Estado();
-        String texto = "", reloj = "";
+        String lugar = "", texto = "", reloj = "";
     }
 
     /** Para el widget: ahora, o la hora que se haya tocado hace menos de un minuto. */
-    static Foto foto(Context c, long ahora) {
-        Datos d = datos(c);
-        return foto(c, d, d == null ? 0 : d.dia(ahora), elegida(c, ahora), ahora);
+    static Foto foto(Context c, int s, long ahora) {
+        Datos d = datos(c, s);
+        return foto(c, s, d, d == null ? 0 : d.dia(ahora), elegida(c, s, ahora), ahora);
     }
     /** Minuto del día elegido tocando una barra del widget, o -1. */
-    static int elegida(Context c, long ahora) {
-        SharedPreferences p = prefs(c);
+    static int elegida(Context c, int s, long ahora) {
+        SharedPreferences p = prefs(c, s);
         long hace = ahora - p.getLong("elegidaEn", 0);
         return p.contains("elegida") && hace >= 0 && hace < MINUTO ? p.getInt("elegida", 0) * 60 : -1;
     }
 
     /** Paisaje de un día y un minuto; minuto -1 es el presente. */
-    static Foto foto(Context c, Datos o, int dia, int minuto, long ahora) {
+    static Foto foto(Context c, int sitio, Datos o, int dia, int minuto, long ahora) {
         Foto f = new Foto();
+        f.lugar = lugar(c, sitio);
         Escena.Estado e = f.estado;
         if (o == null || !o.vale(dia)) {
             // Sin datos: paisaje según el reloj del móvil y aviso
@@ -180,7 +187,7 @@ final class Tiempo {
             int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
             e.hora = h;
             e.momento = h < 7 || h > 20 ? Escena.NOCHE : h < 12 ? Escena.MANANA : Escena.DIA;
-            f.texto = prefs(c).getBoolean("fallo", false) ? "Sin conexión. Toca para reintentar" : "Buscando el tiempo…";
+            f.texto = prefs(c, sitio).getBoolean("fallo", false) ? "Sin conexión. Toca para reintentar" : "Buscando el tiempo…";
             return f;
         }
         boolean hoy = dia == o.dia(ahora), presente = minuto < 0;

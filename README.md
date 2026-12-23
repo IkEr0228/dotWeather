@@ -16,6 +16,8 @@ Descarga `orilla.apk` desde [Releases](https://github.com/Nonit0/orilla/releases
 
 En el widget, el paisaje abre la app, cada barra enseña su hora y el triángulo recorre el día entero. Sin elegir ciudad sale Madrid.
 
+Puedes guardar hasta ocho sitios. En la app se pasa de uno a otro deslizando el paisaje, y cada widget puede enseñar uno distinto. Al tocar el nombre de la ciudad se ven todos juntos.
+
 ## Actualizar
 
 Desde la 1.5.1, la app avisa cuando hay versión nueva y la instala con un botón. Con Android 12 o posterior también puede instalarla sola: se activa en Ajustes, «Instalarlas solas», y hay que permitir una vez que Orilla instale apps. Play Protect puede pedir analizarla la primera vez que ve una versión; si se rechaza, la app no insiste y deja el botón. Para saber si hay versión nueva pregunta a GitHub, como mucho dos veces al día; no manda ningún dato tuyo. Quien tenga la 1.5 debe instalar la 1.5.1 a mano.

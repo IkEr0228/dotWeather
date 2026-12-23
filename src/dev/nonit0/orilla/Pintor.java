@@ -77,7 +77,7 @@ final class Pintor {
         p.setTextSize(14 * s);
         float y = (esc.techo + esc.margen + 8) * s;
         boolean app = esc.techo > 0;     // en la app el nombre se puede tocar: lleva chincheta
-        String lugar = TextUtils.ellipsize(Tiempo.lugar(c), p, sitio - (app ? 11 * s : 0), TextUtils.TruncateAt.END).toString();
+        String lugar = TextUtils.ellipsize(f.lugar, p, sitio - (app ? 11 * s : 0), TextUtils.TruncateAt.END).toString();
         cv.drawText(lugar, m, y, p);
         if (app) pega(cv, Dibujo.chincheta(5), esc.pal, esc.margen + Math.round(p.measureText(lugar) / s) + 4, Math.round(y / s) - 8, s);
         p.setTextSize(10.5f * s);

@@ -41,7 +41,7 @@ public class Tarea extends JobService {
             new Thread(() -> jobFinished(p, !version(getApplicationContext()))).start();
             return true;
         }
-        new Thread(() -> jobFinished(p, !Widget.refresca(getApplicationContext(), true, 15 * Tiempo.MINUTO))).start();
+        new Thread(() -> jobFinished(p, !Widget.refresca(getApplicationContext(), Widget.conWidget(getApplicationContext()), true, 15 * Tiempo.MINUTO))).start();
         return true;
     }
     @Override public boolean onStopJob(JobParameters p) { return true; }

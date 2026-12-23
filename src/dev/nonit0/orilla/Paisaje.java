@@ -13,11 +13,15 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** El lago a toda pantalla. Se arrastra a los lados, o se toca una barra, para recorrer el día. */
+/** El lago a toda pantalla. Las barras recorren el día. Deslizar el paisaje cambia de sitio o, si solo hay uno, también recorre el día. */
 final class Paisaje extends View {
-    interface Oyente { void elige(int minuto); }
+    interface Oyente { void elige(int minuto); void otro(int paso); }
 
     private final Oyente oyente;
+    /** Si hay otro sitio a cada lado. */
+    private boolean antes, despues;
+    private Runnable alListo;
+    private android.view.VelocityTracker ritmo;
     private final ExecutorService taller = Executors.newSingleThreadExecutor();
     private volatile int pedido = 0;
     private Tiempo.Foto foto;
@@ -39,6 +43,19 @@ final class Paisaje extends View {
     Paisaje(Context c, Oyente o) { super(c); oyente = o; setFocusable(true); sinFiltro.setFilterBitmap(false); }
 
     void anima(boolean si) { removeCallbacks(late); if (si) postDelayed(late, 420); }
+    void vecinos(boolean antes, boolean despues) { this.antes = antes; this.despues = despues; }
+    /** El sitio nuevo entra por el lado contrario al que se ha ido el otro, cuando su paisaje está pintado. */
+    void entra(int paso) {
+        setTranslationX(paso * getWidth());
+        alListo = () -> animate().translationX(0).setDuration(180);
+    }
+    private void suelta(float dx, float v) {
+        int paso = dx < 0 ? 1 : -1;
+        float d = getResources().getDisplayMetrics().density;
+        boolean va = (paso > 0 ? despues : antes) && (Math.abs(dx) > getWidth() / 3f || Math.abs(v) > 400 * d && v < 0 == dx < 0);
+        if (va) animate().translationX(-paso * getWidth()).setDuration(120).withEndAction(() -> oyente.otro(paso));
+        else animate().translationX(0).setDuration(150);
+    }
     void cierra() { taller.shutdownNow(); }
     void pon(Tiempo.Foto f, int techoPx) {
         foto = f; techo = (techoPx + Pixel.s - 1) / Pixel.s;
@@ -59,7 +76,7 @@ final class Paisaje extends View {
             for (int n = 0; n < b.length; n++) {
                 if (n > 0 && mio != pedido) return;
                 b[n] = Bitmap.createBitmap(e.pinta(n), w, h, Bitmap.Config.ARGB_8888);
-                if (n == 0) post(() -> { esc = e; fotoLista = f; cuadros = b; invalidate(); });
+                if (n == 0) post(() -> { esc = e; fotoLista = f; cuadros = b; invalidate(); if (alListo != null && mio == pedido) { alListo.run(); alListo = null; } });
             }
         });
     }
@@ -83,25 +100,43 @@ final class Paisaje extends View {
         if (esc == null || foto.estado.temps == null) return super.onTouchEvent(e);
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                x0 = e.getX(); y0 = e.getY(); arrastra = false;
+                x0 = e.getRawX(); y0 = e.getY(); arrastra = false;
+                if (alListo != null) return false;     // todavía está entrando el sitio nuevo
+                animate().cancel();
+                ritmo = android.view.VelocityTracker.obtain();
                 enBarras = y0 > (esc.suelo + 2) * Pixel.s;
                 minuto0 = minutoEn(esc.centroBarra(foto.estado.hora) * Pixel.s);
                 return true;
             case MotionEvent.ACTION_MOVE:
-                float dx = e.getX() - x0;
+                float dx = e.getRawX() - x0;
+                mide(e);
                 if (!arrastra && Math.abs(dx) > ViewConfiguration.get(getContext()).getScaledTouchSlop() && Math.abs(dx) > Math.abs(e.getY() - y0)) {
                     arrastra = true;
                     getParent().requestDisallowInterceptTouchEvent(true);
                 }
                 // En las barras el dedo señala la hora; en el paisaje la empuja desde donde estaba
-                if (arrastra) oyente.elige(enBarras ? minutoEn(e.getX())
+                if (arrastra && desliza()) setTranslationX((dx < 0 ? despues : antes) ? dx : dx / 4);
+                else if (arrastra) oyente.elige(enBarras ? minutoEn(e.getX())
                     : Math.max(0, Math.min(1430, minuto0 + Math.round(dx / getWidth() * 144) * 10)));
                 return true;
+            case MotionEvent.ACTION_CANCEL:
+                if (desliza()) suelta(0, 0);
+                return true;
             case MotionEvent.ACTION_UP:
+                if (arrastra && desliza()) { mide(e); ritmo.computeCurrentVelocity(1000); suelta(e.getRawX() - x0, ritmo.getXVelocity()); }
                 if (!arrastra && enBarras) { oyente.elige(minutoEn(e.getX()) / 60 * 60); performClick(); }
                 return true;
             default: return true;
         }
+    }
+    private boolean desliza() { return !enBarras && (antes || despues); }
+    /** La velocidad se mide en la pantalla, porque la vista se mueve con el dedo. */
+    private void mide(MotionEvent e) {
+        if (ritmo == null) return;
+        MotionEvent x = MotionEvent.obtain(e);
+        x.setLocation(e.getRawX(), e.getRawY());
+        ritmo.addMovement(x);
+        x.recycle();
     }
     @Override public boolean performClick() { return super.performClick(); }
 
