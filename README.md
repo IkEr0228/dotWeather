@@ -4,7 +4,22 @@
 
 Widget de Android con el tiempo en pixel art: un lago que cambia según la hora, el cielo y la fase de la luna. Datos de Open-Meteo, sin clave ni IA.
 
+<img src="app.png" width="300" alt="La app: el lago a la hora elegida, las horas del día y un consejo de abrigo">
+
+## Instalar
+
+Descarga `orilla.apk` desde [Releases](https://github.com/Nonit0/orilla/releases/latest). Hace falta Android 8 o posterior.
+
+- La primera vez, Android pide permiso para instalar apps desde el navegador.
+- Play Protect puede ofrecer analizarla, porque no está en Google Play. Acepta el análisis y sigue.
+- La app no lleva anuncios ni cuentas. La ubicación aproximada es opcional y solo se pide al pulsar «Usar mi ubicación».
+
+En el widget, el paisaje abre la app, cada barra enseña su hora y el triángulo recorre el día entero. Sin elegir ciudad sale Madrid.
+
+## Compilar
+
 - `./construir.sh` genera `build/orilla.apk` (sin Gradle; usa el SDK de `~/Android/Sdk`).
 - `Escena.java` dibuja el paisaje en Java puro. `java -cp build/pc Vista build/vista.png` saca una hoja con todos los cielos, sin emulador.
 - `Tiempo.java` baja y lee los datos; `Tarea.java` actualiza cada media hora; `Toque.java` responde a los toques.
 - `clave.jks` y `clave.pass` no van al repo. Sin ellas no se puede actualizar la app instalada: hay que guardarlas.
+- La letra es Soft Type, con licencia OFL (`LICENCIA-FUENTE.txt`).

@@ -7,7 +7,6 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
-import android.graphics.drawable.GradientDrawable;
 import android.location.Address;
 import android.location.Geocoder;
 import android.location.Location;
@@ -21,7 +20,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
-import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -32,9 +30,8 @@ import java.util.Locale;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Pantalla de la app: vista previa, ciudad y botón para poner el widget. */
+/** Ciudad y widget. También es la pantalla de configuración del widget. */
 public class Ajustes extends Activity {
-    static final int CREMA = 0xfffff3d6, SUAVE = 0xff9bd6de, CAJA = 0xff1a4560;
     private ImageView previa;
     private EditText busca;
     private LinearLayout lista;
@@ -55,55 +52,54 @@ public class Ajustes extends Activity {
         widgetId = getIntent().getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0);
         if (widgetId != 0) setResult(RESULT_OK, new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId));
 
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        int an = Math.min(getResources().getDisplayMetrics().widthPixels, dp(480));
+        Pixel.s = Math.max(1, Math.round(an / 195f));
+        Pixel.pal = Escena.PALETAS[Escena.paleta(Tiempo.foto(this, System.currentTimeMillis()).estado)];
         ScrollView sc = new ScrollView(this);
         sc.setFillViewport(true);
+        sc.setBackgroundColor(Pixel.color(0));
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
-        l.setPadding(dp(20), dp(20), dp(20), dp(24));
+        l.setPadding(dp(16), dp(16), dp(16), dp(24));
         sc.addView(l);
         sc.setOnApplyWindowInsetsListener((v, in) -> {
             v.setPadding(0, in.getSystemWindowInsetTop(), 0, in.getSystemWindowInsetBottom());
             return in;
         });
 
-        previa = new ImageView(this);
-        previa.setAdjustViewBounds(true);
-        GradientDrawable marco = caja(24);
-        previa.setBackground(marco);
-        previa.setClipToOutline(true);
-        l.addView(previa, medida(0));
-
-        if (widgetId == 0) l.addView(boton("Poner en la pantalla de inicio", CREMA, 0xff0f3046, v -> ponWidget()), medida(16));
-
-        TextView t = texto("Ciudad", 18, CREMA);
-        l.addView(t, medida(24));
+        l.addView(Pixel.texto(this, "¿Dónde miramos el tiempo?", 28, Pixel.CLARO), medida(8));
         busca = new EditText(this);
+        busca.setTypeface(Pintor.letra(this));
+        busca.setTextSize(20);
         busca.setHint("Busca una ciudad o un pueblo");
-        busca.setHintTextColor(SUAVE);
-        busca.setTextColor(CREMA);
+        busca.setHintTextColor(Pixel.color(4));
+        busca.setTextColor(Pixel.color(5));
         busca.setSingleLine();
         busca.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-        busca.setBackground(caja(12));
-        busca.setPadding(dp(16), dp(14), dp(16), dp(14));
+        busca.setBackground(new Pixel.Marco(Pixel.Marco.TABLA));
+        busca.setPadding(dp(16), dp(14), dp(16), dp(18));
         busca.setOnEditorActionListener((v, a, e) -> { buscar(); return true; });
-        l.addView(busca, medida(8));
+        l.addView(busca, medida(16));
         LinearLayout fila = new LinearLayout(this);
-        fila.addView(boton("Buscar", CAJA, CREMA, v -> buscar()), new LinearLayout.LayoutParams(0, -2, 1));
+        fila.addView(Pixel.boton(this, "Buscar", true, v -> buscar()), new LinearLayout.LayoutParams(0, -2, 1));
         LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(0, -2, 1);
         q.leftMargin = dp(8);
-        fila.addView(boton("Usar mi ubicación", CAJA, CREMA, v -> ubicar()), q);
+        fila.addView(Pixel.boton(this, "Usar mi ubicación", false, v -> ubicar()), q);
         l.addView(fila, medida(8));
-        aviso = texto("", 14, SUAVE);
-        l.addView(aviso, medida(12));
+        aviso = Pixel.texto(this, "Ahora: " + Tiempo.lugar(this), 18, Pixel.SUAVE);
+        aviso.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        l.addView(aviso, medida(14));
         lista = new LinearLayout(this);
         lista.setOrientation(LinearLayout.VERTICAL);
         l.addView(lista, medida(0));
 
-        l.addView(texto("Se actualiza sola cada media hora, más o menos. Toca una barra para ver esa hora; al par de minutos vuelve a la actual. Toca el paisaje para actualizar.", 14, SUAVE), medida(24));
-        TextView cred = texto("Datos de Open-Meteo.com (CC BY 4.0)", 14, SUAVE);
-        cred.setPadding(0, dp(12), 0, dp(12));
-        cred.setOnClickListener(v -> abre("https://open-meteo.com/"));
-        l.addView(cred, medida(0));
+        l.addView(Pixel.texto(this, "El widget", 24, Pixel.CLARO), medida(32));
+        previa = new ImageView(this);
+        previa.setAdjustViewBounds(true);
+        l.addView(previa, medida(10));
+        l.addView(Pixel.texto(this, "Toca el paisaje para abrir la app, una barra para ver esa hora y el triángulo para pasar el día entero. Se actualiza solo cada media hora, más o menos.", 18, Pixel.SUAVE), medida(12));
+        l.addView(Pixel.boton(this, widgetId == 0 ? "Poner en la pantalla de inicio" : "Listo", widgetId != 0, v -> { if (widgetId == 0) ponWidget(); else finish(); }), medida(14));
         setContentView(sc);
         previa.post(this::refresca);
     }
@@ -117,12 +113,12 @@ public class Ajustes extends Activity {
             dibuja(an);
             boolean bien = Widget.refresca(getApplicationContext(), true, 10 * Tiempo.MINUTO);
             dibuja(an);
-            runOnUiThread(() -> aviso.setText(bien ? "Lugar actual: " + Tiempo.lugar(this) : "No he podido bajar los datos. Mira la conexión."));
+            runOnUiThread(() -> aviso.setText(bien ? "Ahora: " + Tiempo.lugar(this) : "No he podido bajar los datos. Mira la conexión."));
         }).start();
     }
     private void dibuja(int an) {
         Tiempo.Foto f = Tiempo.foto(this, System.currentTimeMillis());
-        Bitmap[] b = Pintor.pinta(this, f, an, Math.round(an * 1.03f), Escena.FOTOGRAMAS);
+        Bitmap[] b = Pintor.pinta(this, f, an, Math.round(an * 1.03f), Escena.FOTOGRAMAS, false).fotos;
         runOnUiThread(() -> {
             cuadros = b;
             previa.setImageBitmap(b[0]);
@@ -153,7 +149,7 @@ public class Ajustes extends Activity {
         for (int i = 0; i < r.length(); i++) {
             JSONObject o = r.optJSONObject(i);
             String nombre = o.optString("name"), zona = o.optString("admin1"), pais = o.optString("country");
-            Button b = boton(nombre + (zona.isEmpty() ? "" : ", " + zona) + (pais.isEmpty() ? "" : " (" + pais + ")"), CAJA, CREMA,
+            TextView b = Pixel.boton(this, nombre + (zona.isEmpty() ? "" : ", " + zona) + (pais.isEmpty() ? "" : " (" + pais + ")"), false,
                 v -> elige(nombre, o.optDouble("latitude"), o.optDouble("longitude")));
             b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
             lista.addView(b, medida(8));
@@ -165,7 +161,10 @@ public class Ajustes extends Activity {
         lista.removeAllViews();
         busca.setText("");
         aviso.setText("Bajando los datos de " + nombre + "…");
-        refresca();
+        new Thread(() -> {
+            boolean bien = Widget.refresca(getApplicationContext(), true, 0);
+            runOnUiThread(() -> { if (bien) finish(); else aviso.setText("No he podido bajar los datos. Mira la conexión."); });
+        }).start();
     }
 
     private void ubicar() {
@@ -214,37 +213,11 @@ public class Ajustes extends Activity {
         if (!m.isRequestPinAppWidgetSupported() || !m.requestPinAppWidget(new ComponentName(this, Widget.class), null, null))
             aviso.setText("Tu pantalla de inicio no deja ponerlo desde aquí. Mantén pulsado un hueco, entra en Widgets y busca Orilla.");
     }
-    private void abre(String u) {
-        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(u))); } catch (android.content.ActivityNotFoundException e) { aviso.setText(u); }
-    }
-
     // ---------- piezas ----------
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
     private LinearLayout.LayoutParams medida(int arriba) {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
         p.topMargin = dp(arriba);
         return p;
-    }
-    private GradientDrawable caja(int radio) {
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(CAJA); g.setCornerRadius(dp(radio));
-        return g;
-    }
-    private TextView texto(String s, int sp, int color) {
-        TextView t = new TextView(this);
-        t.setText(s); t.setTextSize(sp); t.setTextColor(color);
-        return t;
-    }
-    private Button boton(String s, int fondo, int color, View.OnClickListener al) {
-        Button b = new Button(this);
-        b.setText(s); b.setAllCaps(false); b.setTextSize(15); b.setTextColor(color);
-        GradientDrawable g = caja(12);
-        g.setColor(fondo);
-        b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x40ffffff), g, null));
-        b.setStateListAnimator(null);
-        b.setMinHeight(dp(48));
-        b.setPadding(dp(16), dp(10), dp(16), dp(10));
-        b.setOnClickListener(al);
-        return b;
     }
 }

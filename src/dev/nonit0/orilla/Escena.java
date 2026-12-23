@@ -37,11 +37,13 @@ public final class Escena {
         public boolean hayDatos = true;
         /** Hora elegida, 0-23. */
         public int hora;
+        /** Hora actual, para marcarla aunque se mire otra; -1 si es otro día. */
+        public int ahora = -1;
         public float[] temps;
         public boolean[] moja;
     }
 
-    public final int w, h, horizonte, suelo, margen;
+    public final int w, h, horizonte, suelo, margen, techo;
     public final boolean conBarras;
     public final int[] pal;
     final Estado e;
@@ -50,7 +52,10 @@ public final class Escena {
     final boolean noche, cerrado;
     int solX, solY, solR;
 
-    public Escena(int w, int h, Estado e) {
+    public Escena(int w, int h, Estado e) { this(w, h, e, 0); }
+    /** techo: filas de arriba que tapa la barra de estado. */
+    public Escena(int w, int h, Estado e, int techo) {
+        this.techo = techo;
         this.w = w; this.h = h; this.e = e;
         conBarras = h >= 125;
         margen = Math.max(8, Math.round(w * .07f));
@@ -66,7 +71,20 @@ public final class Escena {
         solX = Math.round(w * (.13f + .50f * f));
         float alto = horizonte * (conBarras ? .62f : .55f);
         solY = Math.round(horizonte - solR * 1.1f - (float) Math.sin(Math.PI * f) * (alto - solR * .4f));
-        if (solY - solR < margen + altoNumero() + 3) solX = Math.min(solX, inicioNumeros() - solR - 4);
+        int hueco = inicioNumeros() - solR - 4;     // entre el texto y los números
+        if (solY - solR < techo + margen + altoNumero() + 3) solX = Math.min(solX, hueco);
+        float sube = Math.max(0, Math.min(1, (techo + margen + 34 - (solY - solR)) / 16f));
+        if (solX < hueco) solX += Math.round((hueco - solX) * sube * sube * (3 - 2 * sube));
+    }
+
+    /** Cielo que corresponde a un código del tiempo de la OMM. */
+    public static int cieloDe(int c) {
+        if (c >= 95) return TORMENTA;
+        if (c >= 71 && c <= 77 || c == 85 || c == 86) return NIEVE;
+        if (c >= 51) return LLUVIA;
+        if (c == 45 || c == 48) return NIEBLA;
+        if (c == 3) return CUBIERTO;
+        return c == 2 ? NUBES : DESPEJADO;
     }
 
     static int paleta(Estado e) {
@@ -472,7 +490,7 @@ public final class Escena {
         for (int capa = 0; capa < 2; capa++) {
             int d = capa == 0 ? 1 : 0;
             float v = capa == 0 ? 0 : 5;
-            int x = inicioNumeros() + g / 2 + d, y = margen + g / 2 - 1 + d;
+            int x = inicioNumeros() + g / 2 + d, y = techo + margen + g / 2 - 1 + d;
             for (int i = 0; i < s.length(); i++) {
                 char c = s.charAt(i);
                 if (c == '-') trazo(x, y + a / 2, x + an - 2, y + a / 2, g, v);
@@ -521,6 +539,7 @@ public final class Escena {
             for (int y = base - a; y < base; y++) for (int q = 0; q < an; q++)
                 if (!e.moja[i] || ((x + q + y) & 1) == 0) pon(x + q, y, v);
         }
+        if (e.ahora >= 0 && e.ahora != e.hora) rect(Math.round(centroBarra(e.ahora) - an / 2f), base + 1, an, 1, 5);
         icono(Math.round(centroBarra(e.hora)), base - 9);
     }
 

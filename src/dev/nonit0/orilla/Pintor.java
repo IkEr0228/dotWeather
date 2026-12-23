@@ -12,7 +12,19 @@ import android.text.TextUtils;
 
 /** Convierte la escena en bitmaps del tamaño real del widget y escribe los textos encima. */
 final class Pintor {
-    static Bitmap[] pinta(Context c, Tiempo.Foto f, int anchoPx, int altoPx, int fotogramas) {
+    private static Typeface letra;
+    static Typeface letra(Context c) {
+        if (letra == null) letra = c.getResources().getFont(R.font.pixel);
+        return letra;
+    }
+
+    static final class Hoja {
+        Bitmap[] fotos; boolean conBarras;
+        /** Parte del alto, desde abajo, que ocupan las barras y su hora. */
+        float zonaBarras;
+    }
+
+    static Hoja pinta(Context c, Tiempo.Foto f, int anchoPx, int altoPx, int fotogramas, boolean corriendo) {
         anchoPx = Math.max(200, anchoPx); altoPx = Math.max(120, altoPx);
         // Tope de memoria que Android deja a un widget: con esto los 4 fotogramas caben de sobra
         double exceso = Math.sqrt(anchoPx * (double) altoPx / 1_300_000);
@@ -33,44 +45,62 @@ final class Pintor {
             }
             Canvas cv = new Canvas(b);
             textos(c, cv, esc, f, s, H);
+            if (esc.conBarras && f.estado.temps != null)
+                pega(cv, corriendo ? Dibujo.pausa(4) : Dibujo.play(4), esc.pal, esc.w - esc.margen - 7, esc.suelo - 8, s);
             if (redondear) recorta(cv, W, H, 24 * c.getResources().getDisplayMetrics().density);
             r[n] = b;
         }
-        return r;
+        Hoja h = new Hoja();
+        h.fotos = r; h.conBarras = esc.conBarras; h.zonaBarras = 47f / esc.h;
+        return h;
     }
 
-    private static void textos(Context c, Canvas cv, Escena esc, Tiempo.Foto f, int s, int H) {
+    static void pega(Canvas cv, Cuadro q, int[] pal, int x, int y, int s) {
+        Paint p = new Paint();
+        for (int j = 0; j < q.h; j++) for (int i = 0; i < q.w; i++) {
+            int v = q.t[j * q.w + i], n = 1;
+            if (v < 0) continue;
+            while (i + n < q.w && q.t[j * q.w + i + n] == v) n++;
+            p.setColor(0xff000000 | pal[v]);
+            cv.drawRect((x + i) * s, (y + j) * s, (x + i + n) * s, (y + j + 1) * s, p);
+            i += n - 1;
+        }
+    }
+
+    static void textos(Context c, Canvas cv, Escena esc, Tiempo.Foto f, int s, int H) {
         int claro = 0xff000000 | esc.pal[5], medio = 0xff000000 | esc.pal[4];
         float m = esc.margen * s, sitio = esc.inicioNumeros() * s - m - 6 * s;
         TextPaint p = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-        p.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        p.setTypeface(letra(c));
         p.setColor(claro);
-        p.setShadowLayer(s * 1.5f, 0, s * .5f, 0xb0000000 | esc.pal[0]);
-        p.setTextSize(9.6f * s);
-        float y = m + 7 * s;
-        cv.drawText(TextUtils.ellipsize(Tiempo.lugar(c), p, sitio, TextUtils.TruncateAt.END).toString(), m, y, p);
-        p.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
-        p.setTextSize(7.4f * s);
+        p.setShadowLayer(.01f, s * .6f, s * .6f, 0xff000000 | esc.pal[0]);
+        p.setTextSize(14 * s);
+        float y = (esc.techo + esc.margen + 8) * s;
+        boolean app = esc.techo > 0;     // en la app el nombre se puede tocar: lleva chincheta
+        String lugar = TextUtils.ellipsize(Tiempo.lugar(c), p, sitio - (app ? 11 * s : 0), TextUtils.TruncateAt.END).toString();
+        cv.drawText(lugar, m, y, p);
+        if (app) pega(cv, Dibujo.chincheta(5), esc.pal, esc.margen + Math.round(p.measureText(lugar) / s) + 4, Math.round(y / s) - 8, s);
+        p.setTextSize(10.5f * s);
         // La segunda línea se parte por palabras si no cabe
         String linea = "";
-        y += 11 * s;
+        y += 12 * s;
         for (String palabra : f.texto.split(" ")) {
             String prueba = linea.isEmpty() ? palabra : linea + " " + palabra;
             if (p.measureText(prueba) > sitio && !linea.isEmpty()) {
-                cv.drawText(linea, m, y, p); y += 9 * s; linea = palabra;
+                cv.drawText(linea, m, y, p); y += 10 * s; linea = palabra;
             } else linea = prueba;
         }
         cv.drawText(linea, m, y, p);
         p.clearShadowLayer();
         if (!esc.conBarras || f.estado.temps == null) return;
         p.setTextAlign(Paint.Align.CENTER);
-        p.setTextSize(6.6f * s);
+        p.setTextSize(9 * s);
         p.setColor(medio);
-        for (int h = 0; h < 24; h += 6) cv.drawText(h + ":00", Math.max(esc.centroBarra(h), esc.margen + 8) * s, H - 5.5f * s, p);
+        for (int h = 0; h < 24; h += 6) cv.drawText(h + ":00", Math.max(esc.centroBarra(h), esc.margen + 8) * s, H - 5 * s, p);
         p.setColor(claro);
-        p.setTextSize(7.8f * s);
+        p.setTextSize(11 * s);
         float x = Math.max(esc.margen + 8, Math.min(esc.w - esc.margen - 8, esc.centroBarra(f.estado.hora))) * s;
-        cv.drawText(f.estado.hora + ":00", x, (esc.baseBarras() - 21) * s, p);
+        cv.drawText(f.reloj, x, (esc.baseBarras() - 21) * s, p);
     }
 
     private static void recorta(Canvas cv, int w, int h, float r) {

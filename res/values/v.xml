@@ -1,11 +1,13 @@
 <resources>
   <string name="app">Orilla</string>
   <string name="desc">El tiempo en un lago de pixel art</string>
+  <string name="pase">Pasar el día entero</string>
   <color name="fondo">#0f3046</color>
   <style name="Tema" parent="@android:style/Theme.Material.NoActionBar">
     <item name="android:windowBackground">@color/fondo</item>
-    <item name="android:statusBarColor">@color/fondo</item>
-    <item name="android:navigationBarColor">@color/fondo</item>
+    <item name="android:statusBarColor">@android:color/transparent</item>
+    <item name="android:navigationBarColor">@android:color/transparent</item>
+    <item name="android:fontFamily">@font/pixel</item>
     <item name="android:colorAccent">#fff3d6</item>
   </style>
 </resources>

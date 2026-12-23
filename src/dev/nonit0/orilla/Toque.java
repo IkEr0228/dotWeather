@@ -1,29 +1,47 @@
 package dev.nonit0.orilla;
 
 import android.app.AlarmManager;
-import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.os.SystemClock;
 
-/** Tocar una barra enseña esa hora un par de minutos (la alarma es inexacta); tocar el paisaje vuelve al presente y actualiza. */
+/** Toques del widget: una barra enseña esa hora un par de minutos (la alarma es inexacta) y el botón pasa el día entero. */
 public class Toque extends BroadcastReceiver {
+    static final int VUELVE = -2, PASE = -3;
+    /** Cambia con cada toque; si cambia durante un pase, el pase se para. */
+    private static volatile int turno = 0;
+    private static volatile boolean pasando = false;
+
     @Override public void onReceive(Context c, Intent i) {
-        int h = i.getIntExtra("hora", -1);
+        int h = i.getIntExtra("hora", VUELVE), mio = ++turno;
         if (h >= 0) {
             Tiempo.prefs(c).edit().putInt("elegida", h).putLong("elegidaEn", System.currentTimeMillis()).commit();
-            PendingIntent vuelta = PendingIntent.getBroadcast(c, 99, new Intent(c, Toque.class).putExtra("hora", -2),
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            c.getSystemService(AlarmManager.class).set(AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime() + 61_000, vuelta);
+            c.getSystemService(AlarmManager.class).set(AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime() + 61_000, Widget.toque(c, VUELVE));
             Widget.aparte(this, c, false);
-        } else {
-            Tiempo.prefs(c).edit().remove("elegida").commit();
-            PendingResult fin = goAsync();
-            Context app = c.getApplicationContext();
-            new Thread(() -> {
-                try { Widget.refresca(app, true, h == -1 ? Tiempo.MINUTO : 20 * Tiempo.MINUTO); } finally { fin.finish(); }
-            }).start();
+            return;
         }
+        Tiempo.prefs(c).edit().remove("elegida").commit();
+        if (h != PASE || pasando) { Widget.aparte(this, c, h == VUELVE); return; }
+        PendingResult fin = goAsync();
+        Context app = c.getApplicationContext();
+        pasando = true;
+        new Thread(() -> {
+            try { pase(app, mio); } finally { pasando = false; fin.finish(); }
+        }).start();
+    }
+
+    /** Las 24 horas seguidas, con margen de sobra bajo los 10 s que Android deja a un receptor. */
+    private static void pase(Context c, int mio) {
+        long ahora = System.currentTimeMillis(), empieza = SystemClock.elapsedRealtime();
+        Tiempo.Datos d = Tiempo.datos(c);
+        int dia = d == null ? -1 : d.dia(ahora);
+        if (dia >= 0) for (int h = 0; h < 24 && turno == mio; ) {
+            Widget.pintaTodos(c, Tiempo.foto(c, d, dia, h * 60, ahora), 1);
+            long va = SystemClock.elapsedRealtime() - empieza, toca = (h + 1) * 270L;
+            if (toca > va) SystemClock.sleep(toca - va);
+            h = Math.max(h + 1, (int) ((SystemClock.elapsedRealtime() - empieza) / 270));   // si el móvil va lento, salta horas
+        }
+        if (turno == mio) Widget.pintaTodos(c);
     }
 }
