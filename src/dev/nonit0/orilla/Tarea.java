@@ -7,9 +7,9 @@ import android.app.job.JobService;
 import android.content.ComponentName;
 import android.content.Context;
 
-/** Actualización automática cada media hora, cuando hay red. Sobrevive a los reinicios. */
+/** Trabajos en segundo plano cuando hay red: el tiempo cada media hora y la versión de la app una vez al día. Sobreviven a los reinicios. */
 public class Tarea extends JobService {
-    static final int ID = 1;
+    static final int ID = 1, VERSION = 2;
 
     static void programa(Context c) {
         JobScheduler j = c.getSystemService(JobScheduler.class);
@@ -19,7 +19,27 @@ public class Tarea extends JobService {
     }
     static void quita(Context c) { c.getSystemService(JobScheduler.class).cancel(ID); }
 
+    static void programaVersion(Context c) {
+        JobScheduler j = c.getSystemService(JobScheduler.class);
+        if (!Version.quiereSola(c)) { j.cancel(VERSION); return; }
+        if (j.getPendingJob(VERSION) != null) return;
+        j.schedule(new JobInfo.Builder(VERSION, new ComponentName(c, Tarea.class))
+            .setPeriodic(24 * Tiempo.HORA).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build());
+    }
+    /** Devuelve false si hay que volver a intentarlo dentro de un rato. */
+    private static boolean version(Context c) {
+        if (!Version.sola(c)) return true;
+        if (!Version.mira(c)) return false;
+        if (Version.nueva(c) == null) return true;
+        if (Version.delante > 0) return false;
+        try { Version.instala(c, false); return true; } catch (java.io.IOException e) { return false; }
+    }
+
     @Override public boolean onStartJob(JobParameters p) {
+        if (p.getJobId() == VERSION) {
+            new Thread(() -> jobFinished(p, !version(getApplicationContext()))).start();
+            return true;
+        }
         new Thread(() -> jobFinished(p, !Widget.refresca(getApplicationContext(), true, 15 * Tiempo.MINUTO))).start();
         return true;
     }

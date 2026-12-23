@@ -42,6 +42,8 @@ public class Inicio extends Activity {
     private final TextView[] medT = new TextView[6], medD = new TextView[6];
     private final Pixel.Dibu[] med = new Pixel.Dibu[6];
     private View[] conDatos;
+    private LinearLayout nueva;
+    private TextView nuevaT, nuevaB;
 
     private final Runnable late = new Runnable() {
         @Override public void run() { latido++; gato.invalidate(); med[1].invalidate(); hilo.postDelayed(this, 600); }
@@ -119,10 +121,34 @@ public class Inicio extends Activity {
         paisaje.anima(true);
         hilo.post(late);
         actualiza(10 * Tiempo.MINUTO);
+        Version.oyente = this::pintaNueva;
+        pintaNueva();
+        if (Version.tocaMirar(this)) new Thread(() -> { Version.mira(getApplicationContext()); runOnUiThread(this::pintaNueva); }).start();
+    }
+    @Override protected void onStart() { super.onStart(); Version.delante++; }
+    @Override protected void onStop() { super.onStop(); Version.delante--; }
+
+    private void pintaNueva() {
+        String v = Version.nueva(this);
+        nueva.setVisibility(v == null ? View.GONE : View.VISIBLE);
+        if (v == null) return;
+        nuevaT.setText("Hay una versión nueva de Orilla, la " + v + "." + (Version.error.isEmpty() ? "" : " " + Version.error));
+        nuevaB.setText("Instalar la " + v);
+        nuevaB.setEnabled(true);
+    }
+    private void instala() {
+        nuevaB.setEnabled(false);
+        nuevaB.setText("Bajando…");
+        Version.error = "";
+        new Thread(() -> {
+            try { Version.instala(getApplicationContext(), true); }
+            catch (java.io.IOException e) { runOnUiThread(() -> { Version.error = "No he podido bajarla. Mira la conexión."; pintaNueva(); }); }
+        }).start();
     }
     @Override protected void onPause() {
         super.onPause();
         visible = false;
+        Version.oyente = null;
         para();
         hilo.removeCallbacks(late);
         paisaje.anima(false);
@@ -187,6 +213,13 @@ public class Inicio extends Activity {
     }
 
     private void montaContenido() {
+        nueva = tabla(LinearLayout.VERTICAL);
+        nuevaT = Pixel.texto(this, "", 20, Pixel.CLARO);
+        nuevaT.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        nuevaB = Pixel.boton(this, "", true, v -> instala());
+        nueva.addView(nuevaT); nueva.addView(nuevaB, mide(12));
+        contenido.addView(nueva, mide(8));
+
         vacio = Pixel.texto(this, "Todavía no hay datos. En cuanto haya conexión aparecerá aquí el tiempo.", 20, Pixel.CLARO);
         contenido.addView(vacio, mide(12));
 
@@ -291,7 +324,7 @@ public class Inicio extends Activity {
         pie.addView(actualizar, new LinearLayout.LayoutParams(0, -2, 1));
         LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(0, -2, 1);
         q.leftMargin = dp(8);
-        pie.addView(Pixel.boton(this, "Ciudad y widget", false, v -> ciudad()), q);
+        pie.addView(Pixel.boton(this, "Ajustes", false, v -> ciudad()), q);
         contenido.addView(pie, mide(12));
         TextView cred = Pixel.texto(this, "Datos de Open-Meteo.com (CC BY 4.0) y CAMS", 17, Pixel.SUAVE);
         cred.setGravity(Gravity.CENTER_VERTICAL);

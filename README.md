@@ -16,10 +16,15 @@ Descarga `orilla.apk` desde [Releases](https://github.com/Nonit0/orilla/releases
 
 En el widget, el paisaje abre la app, cada barra enseña su hora y el triángulo recorre el día entero. Sin elegir ciudad sale Madrid.
 
+## Actualizar
+
+Desde la 1.5.1, la app avisa cuando hay versión nueva y la instala con un botón. Con Android 12 o posterior también puede instalarla sola: se activa en Ajustes, «Instalarlas solas», y hay que permitir una vez que Orilla instale apps. Para saber si hay versión nueva pregunta a GitHub, como mucho dos veces al día; no manda ningún dato tuyo. Quien tenga la 1.5 debe instalar la 1.5.1 a mano.
+
 ## Compilar
 
 - `./construir.sh` genera `build/orilla.apk` (sin Gradle; usa el SDK de `~/Android/Sdk`).
 - `Escena.java` dibuja el paisaje en Java puro. `java -cp build/pc Vista build/vista.png` saca una hoja con todos los cielos, sin emulador.
-- `Tiempo.java` baja y lee los datos; `Tarea.java` actualiza cada media hora; `Toque.java` responde a los toques.
+- `Tiempo.java` baja y lee los datos; `Tarea.java` actualiza cada media hora; `Toque.java` responde a los toques; `Version.java` busca e instala versiones nuevas.
+- Para publicar: subir `versionCode` y `versionName`, y crear un release `vX.Y` con el archivo `orilla.apk`. La app lee el número de la etiqueta.
 - `clave.jks` y `clave.pass` no van al repo. Sin ellas no se puede actualizar la app instalada: hay que guardarlas.
 - La letra es Soft Type, con licencia OFL (`LICENCIA-FUENTE.txt`).

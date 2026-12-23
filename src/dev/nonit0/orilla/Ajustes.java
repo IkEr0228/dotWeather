@@ -30,12 +30,12 @@ import java.util.Locale;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Ciudad y widget. También es la pantalla de configuración del widget. */
+/** Ciudad, widget y versión. También es la pantalla de configuración del widget. */
 public class Ajustes extends Activity {
     private ImageView previa;
     private EditText busca;
     private LinearLayout lista;
-    private TextView aviso;
+    private TextView aviso, versionT, solaB, miraB;
     private int widgetId;
     private final Handler hilo = new Handler(Looper.getMainLooper());
     private int paso = 0;
@@ -100,12 +100,70 @@ public class Ajustes extends Activity {
         l.addView(previa, medida(10));
         l.addView(Pixel.texto(this, "Toca el paisaje para abrir la app, una barra para ver esa hora y el triángulo para pasar el día entero. Se actualiza solo cada media hora, más o menos.", 18, Pixel.SUAVE), medida(12));
         l.addView(Pixel.boton(this, widgetId == 0 ? "Poner en la pantalla de inicio" : "Listo", widgetId != 0, v -> { if (widgetId == 0) ponWidget(); else finish(); }), medida(14));
+
+        l.addView(Pixel.texto(this, "Versiones nuevas", 24, Pixel.CLARO), medida(32));
+        versionT = Pixel.texto(this, "", 18, Pixel.SUAVE);
+        versionT.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        l.addView(versionT, medida(10));
+        solaB = Pixel.boton(this, "", false, v -> cambiaSola());
+        if (Version.puedeSola()) l.addView(solaB, medida(14));
+        miraB = Pixel.boton(this, "", false, v -> version());
+        l.addView(miraB, medida(8));
         setContentView(sc);
         previa.post(this::refresca);
     }
 
-    @Override protected void onResume() { super.onResume(); hilo.post(anima); }
-    @Override protected void onPause() { super.onPause(); hilo.removeCallbacks(anima); }
+    @Override protected void onStart() { super.onStart(); Version.delante++; }
+    @Override protected void onStop() { super.onStop(); Version.delante--; }
+    @Override protected void onResume() {
+        super.onResume();
+        hilo.post(anima);
+        Version.oyente = () -> pintaVersion("");
+        Tarea.programaVersion(this);
+        pintaVersion("");
+    }
+    @Override protected void onPause() { super.onPause(); hilo.removeCallbacks(anima); Version.oyente = null; }
+
+    // ---------- versiones ----------
+    private void pintaVersion(String nota) {
+        String v = Version.nueva(this), t = "Tienes la " + Version.mia(this) + (v == null ? "." : " y ya está la " + v + ".");
+        boolean quiere = Version.quiereSola(this), sola = Version.sola(this);
+        if (sola) t += " Orilla mira una vez al día si hay otra y la instala sola cuando no la estás usando.";
+        else if (quiere) t += " Para que se instale sola, falta que dejes a Orilla instalar apps.";
+        else if (Version.puedeSola()) t += " Orilla puede instalar las nuevas sola. Android te pedirá una vez que la dejes instalar apps.";
+        if (!Version.error.isEmpty()) nota = Version.error;
+        versionT.setText(nota.isEmpty() ? t : t + "\n" + nota);
+        solaB.setText(sola ? "Dejar de instalarlas solas" : quiere ? "Dar el permiso" : "Instalarlas solas");
+        miraB.setText(v == null ? "Buscar versión nueva" : "Instalar la " + v);
+        miraB.setEnabled(true);
+    }
+    private void cambiaSola() {
+        boolean quiere = !Version.sola(this);
+        // Se guarda antes de pedir el permiso: al darlo, Android puede cerrar la app
+        Version.prefs(this).edit().putBoolean("sola", quiere).commit();
+        Tarea.programaVersion(this);
+        if (quiere && !Version.permiso(this)) {
+            try { startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()))); }
+            catch (android.content.ActivityNotFoundException e) { pintaVersion("Búscalo en los ajustes del móvil: «Instalar apps desconocidas»."); return; }
+        }
+        pintaVersion("");
+    }
+    private void version() {
+        boolean hay = Version.nueva(this) != null;
+        Version.error = "";
+        miraB.setEnabled(false);
+        miraB.setText(hay ? "Bajando…" : "Buscando…");
+        new Thread(() -> {
+            String nota = "";
+            if (hay) {
+                try { Version.instala(getApplicationContext(), true); return; }
+                catch (java.io.IOException e) { nota = "No he podido bajarla. Mira la conexión."; }
+            } else if (!Version.mira(getApplicationContext())) nota = "No he podido mirarlo. Prueba en un rato.";
+            else if (Version.nueva(this) == null) nota = "Es la última.";
+            String n = nota;
+            runOnUiThread(() -> pintaVersion(n));
+        }).start();
+    }
 
     private void refresca() {
         int an = previa.getWidth();
