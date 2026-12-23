@@ -164,6 +164,15 @@ final class Tiempo {
         String lugar = "", texto = "", reloj = "";
     }
 
+    /** La pantalla para añadir un sitio, con la luz del que se estaba viendo. */
+    static Foto fotoMas(Escena.Estado luz) {
+        Foto f = new Foto();
+        f.texto = "Añadir un sitio";
+        f.estado.cielo = luz.cielo; f.estado.momento = luz.momento;
+        f.estado.hayDatos = false; f.estado.esqueleto = true;
+        return f;
+    }
+
     /** Para el widget: ahora, o la hora que se haya tocado hace menos de un minuto. */
     static Foto foto(Context c, int s, long ahora) {
         Datos d = datos(c, s);

@@ -14,8 +14,8 @@ import android.widget.TextView;
 /** Piezas comunes de las pantallas: letra, marcos y dibujos. Todo toma el color de la paleta del momento. */
 final class Pixel {
     /** Tonos de texto. TINTA es para letras sobre fondo claro. */
-    static final int CLARO = 5, SUAVE = 4, TINTA = 0;
-    static int[] pal = Escena.PALETAS[3];
+    static final int CLARO = 5, SUAVE = 4, TINTA = 0, FRIO = Escena.LLUEVE, CALIDO = Escena.GATO;
+    static int[] pal = Escena.rampas(3)[Escena.CIELO];
     /** Lado de un píxel del dibujo, en píxeles de pantalla. */
     static int s = 5;
 

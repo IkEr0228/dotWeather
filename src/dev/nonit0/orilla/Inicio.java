@@ -24,6 +24,8 @@ public class Inicio extends Activity {
     private final Handler hilo = new Handler(Looper.getMainLooper());
     private Tiempo.Datos o;
     private int sitio;
+    /** Se está en la pantalla del «+», que va detrás del último sitio y delante del primero. */
+    private boolean enMas;
     private List<Integer> sitios;
     /** Día elegido en la lista de Datos (-1, hoy) y minuto del día (-1, ahora). */
     private int dia = -1, minuto = -1;
@@ -47,7 +49,7 @@ public class Inicio extends Activity {
     private final TextView[] medT = new TextView[6], medD = new TextView[6];
     private final Pixel.Dibu[] med = new Pixel.Dibu[6];
     private View[] conDatos;
-    private LinearLayout nueva;
+    private LinearLayout nueva, mas;
     private TextView nuevaT, nuevaB;
 
     private final Runnable late = new Runnable() {
@@ -65,7 +67,7 @@ public class Inicio extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        if (b != null) { dia = b.getInt("dia", -1); minuto = b.getInt("minuto", -1); }
+        if (b != null) { dia = b.getInt("dia", -1); minuto = b.getInt("minuto", -1); enMas = b.getBoolean("mas"); }
         if (b == null) delWidget(getIntent());
         sitios = Sitio.todos(this);
         sitio = Sitio.visto(this);
@@ -119,13 +121,15 @@ public class Inicio extends Activity {
     }
     private void delWidget(Intent i) { if (i.hasExtra("sitio")) Sitio.mira(this, i.getIntExtra("sitio", 0)); }
 
-    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putInt("dia", dia); b.putInt("minuto", minuto); }
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); delWidget(i); para(); dia = minuto = -1; sc.scrollTo(0, 0); }
+    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putInt("dia", dia); b.putInt("minuto", minuto); b.putBoolean("mas", enMas); }
+    @Override protected void onActivityResult(int q, int r, Intent i) { if (r == RESULT_OK) { enMas = false; dia = minuto = -1; sc.scrollTo(0, 0); } }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); delWidget(i); para(); enMas = false; dia = minuto = -1; sc.scrollTo(0, 0); }
     @Override protected void onResume() {
         super.onResume();
         visible = true;
         sitios = Sitio.todos(this);
-        if (sitio != Sitio.visto(this)) { sitio = Sitio.visto(this); dia = minuto = -1; sc.scrollTo(0, 0); }
+        if (!cabeMas()) enMas = false;
+        if (sitio != Sitio.visto(this)) { enMas = false; sitio = Sitio.visto(this); dia = minuto = -1; sc.scrollTo(0, 0); }
         o = Tiempo.datos(this, sitio);
         diaPintado = -9;
         pinta();
@@ -179,20 +183,31 @@ public class Inicio extends Activity {
                 o = n; diaPintado = -9;
                 actualizar.setText("Actualizar");
                 pinta();
-                if (!bien) estado.setText("No he podido bajar los datos. Mira la conexión y vuelve a probar.");
+                if (!bien && !enMas) estado.setText("No he podido bajar los datos. Mira la conexión y vuelve a probar.");
             });
         }).start();
     }
 
+    private boolean cabeMas() { return sitios.size() < Sitio.TOPE; }
+    /** Las pantallas van en círculo: los sitios y, si cabe otro, la del «+». */
+    private int cual() { return enMas ? sitios.size() : sitios.indexOf(sitio); }
+    private int junto(int paso) {
+        int i = Math.floorMod(cual() + paso, sitios.size() + (cabeMas() ? 1 : 0));
+        return i == sitios.size() ? Paisaje.MAS : sitios.get(i);
+    }
     private void cambia(int paso) {
-        int i = sitios.indexOf(sitio) + paso;
-        if (i < 0 || i >= sitios.size()) return;
+        int va = junto(paso);
         para();
-        sitio = sitios.get(i);
-        Sitio.mira(this, sitio);
         dia = minuto = -1; diaPintado = -9;
+        enMas = va == Paisaje.MAS;
+        if (enMas) {
+            pinta();
+            paisaje.announceForAccessibility("Añadir un sitio");
+            return;
+        }
+        sitio = va;
+        Sitio.mira(this, sitio);
         o = Tiempo.datos(this, sitio);
-        paisaje.entra(paso);
         pinta();
         actualizar.setText("Actualizar");
         paisaje.announceForAccessibility(Tiempo.lugar(this, sitio));
@@ -205,6 +220,7 @@ public class Inicio extends Activity {
         paisaje = new Paisaje(this, new Paisaje.Oyente() {
             @Override public void elige(int m) { para(); minuto = m; pinta(); }
             @Override public void otro(int paso) { cambia(paso); }
+            @Override public void agrega() { anade(); }
         });
         f.addView(paisaje, new FrameLayout.LayoutParams(-1, -1));
         // El nombre de la ciudad lo escribe el paisaje; encima va su zona de toque
@@ -221,7 +237,7 @@ public class Inicio extends Activity {
         ahoraBoton.setMinHeight(dp(48));
         mandos.addView(ahoraBoton);
         mandos.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
-        puntos = new Pixel.Dibu(this, w -> Dibujo.puntos(sitios.size(), sitios.indexOf(sitio)));
+        puntos = new Pixel.Dibu(this, w -> Dibujo.puntos(sitios.size(), cual(), cabeMas()));
         FrameLayout pb = new FrameLayout(this);
         pb.setBackground(new Pixel.Marco(Pixel.Marco.BOTON));
         pb.setContentDescription("Pasar el día entero");
@@ -258,6 +274,14 @@ public class Inicio extends Activity {
         vacio = Pixel.texto(this, "Todavía no hay datos. En cuanto haya conexión aparecerá aquí el tiempo.", 20, Pixel.CLARO);
         contenido.addView(vacio, mide(12));
 
+        mas = new LinearLayout(this);
+        mas.setOrientation(LinearLayout.VERTICAL);
+        TextView mt = Pixel.texto(this, "Busca una ciudad o un pueblo y tendrá aquí su propio lago.", 20, Pixel.CLARO);
+        mas.addView(mt);
+        mas.addView(Pixel.boton(this, "Buscar un sitio", true, v -> anade()), mide(14));
+        mas.addView(new Pixel.Dibu(this, w -> Dibujo.huecos(w == 0 ? 60 : w)), mide(20));
+        contenido.addView(mas, mide(8));
+
         tituloDia = titulo("");
         contenido.addView(tituloDia, mide(8));
         tira = new HorizontalScrollView(this);
@@ -279,7 +303,7 @@ public class Inicio extends Activity {
             c.addView(Pixel.texto(this, "", 18, Pixel.SUAVE));
             c.addView(new Pixel.Dibu(this, w -> new Cuadro(17, 14)), arriba(-2, 8));
             c.addView(Pixel.texto(this, "", 22, Pixel.CLARO), arriba(-2, 6));
-            c.addView(Pixel.texto(this, "", 16, Pixel.SUAVE), arriba(-2, 4));
+            c.addView(Pixel.texto(this, "", 16, Pixel.FRIO), arriba(-2, 4));
             c.setAccessibilityDelegate(Pixel.COMO_BOTON);
             c.setOnClickListener(v -> { para(); minuto = hora * 60; pinta(); });
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(Math.max(dp(58), 21 * Pixel.s), -2);
@@ -379,15 +403,18 @@ public class Inicio extends Activity {
         int hoy = hoy(), d = dia >= 0 && o != null && o.vale(dia) ? dia : hoy;
         if (o != null && d != hoy && minuto < 0) minuto = 12 * 60;
         Tiempo.Foto f = Tiempo.foto(this, sitio, o, d, minuto, ahora);
-        Pixel.pal = Escena.PALETAS[Escena.paleta(f.estado)];
+        Pixel.pal = Escena.pal(f.estado);
+        if (enMas) f = Tiempo.fotoMas(f.estado);
         paisaje.pon(f, techoPx);
-        paisaje.vecinos(sitios.indexOf(sitio) > 0, sitios.indexOf(sitio) < sitios.size() - 1);
-        puntos.setVisibility(sitios.size() > 1 ? View.VISIBLE : View.GONE);
+        paisaje.vecinos(junto(-1), junto(1));
+        zonaCiudad.setVisibility(enMas ? View.GONE : View.VISIBLE);
+        mas.setVisibility(enMas ? View.VISIBLE : View.GONE);
+        for (View v : new View[]{estado, actualizar}) v.setVisibility(enMas ? View.GONE : View.VISIBLE);
         puntos.requestLayout(); puntos.invalidate();
         play.invalidate();
         boolean hay = f.estado.hayDatos;
         for (View v : conDatos) v.setVisibility(hay ? View.VISIBLE : View.GONE);
-        vacio.setVisibility(hay ? View.GONE : View.VISIBLE);
+        vacio.setVisibility(hay || enMas ? View.GONE : View.VISIBLE);
         boolean cambia = Pixel.pal != palPintada;
         if (hay) {
             int h = f.estado.hora;
@@ -446,10 +473,10 @@ public class Inicio extends Activity {
             l.setBackground(new Pixel.Marco(elegido ? Pixel.Marco.BOTON : Pixel.Marco.TABLA));
             l.addView(Pixel.texto(this, nombreDia(i, hoy, false), 20, i < hoy ? Pixel.SUAVE : Pixel.CLARO), new LinearLayout.LayoutParams(0, -2, 1.1f));
             l.addView(new Pixel.Dibu(this, w -> Dibujo.tiempo(cod, false)));
-            TextView ll = Pixel.texto(this, p >= 5 ? Math.round(p) + " %" : "", 17, Pixel.SUAVE);
+            TextView ll = Pixel.texto(this, p >= 5 ? Math.round(p) + " %" : "", 17, Pixel.FRIO);
             ll.setGravity(Gravity.CENTER);
             l.addView(ll, new LinearLayout.LayoutParams(0, -2, .9f));
-            TextView ta = Pixel.texto(this, grados(a), 20, Pixel.SUAVE), tb = Pixel.texto(this, grados(b), 20, Pixel.CLARO);
+            TextView ta = Pixel.texto(this, grados(a), 20, Pixel.FRIO), tb = Pixel.texto(this, grados(b), 20, Pixel.CALIDO);
             ta.setGravity(Gravity.END); tb.setGravity(Gravity.END);
             l.addView(ta, new LinearLayout.LayoutParams(0, -2, .6f));
             float x = (float) ((a - base) / rango), y = (float) ((b - base) / rango);
@@ -542,7 +569,8 @@ public class Inicio extends Activity {
     }
 
     // ---------- piezas ----------
-    private void ciudad() { startActivity(new Intent(this, Ajustes.class)); }
+    private void ciudad() { startActivityForResult(new Intent(this, Ajustes.class), 1); }
+    private void anade() { startActivityForResult(new Intent(this, Ajustes.class).putExtra("buscar", true), 1); }
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
     private int columna(int celdas) { return celdas * Pixel.s; }
     private LinearLayout.LayoutParams mide(int arriba) { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.topMargin = dp(arriba); return p; }

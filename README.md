@@ -16,7 +16,7 @@ Descarga `orilla.apk` desde [Releases](https://github.com/Nonit0/orilla/releases
 
 En el widget, el paisaje abre la app, cada barra enseña su hora y el triángulo recorre el día entero. Sin elegir ciudad sale Madrid.
 
-Puedes guardar hasta ocho sitios. En la app se pasa de uno a otro deslizando el paisaje, y cada widget puede enseñar uno distinto. Al tocar el nombre de la ciudad se ven todos juntos.
+Puedes guardar hasta ocho sitios. En la app se pasa de uno a otro deslizando el paisaje; pasado el último sale un «+» para añadir otro. Cada widget puede enseñar uno distinto. Al tocar el nombre de la ciudad se ven todos juntos.
 
 ## Actualizar
 

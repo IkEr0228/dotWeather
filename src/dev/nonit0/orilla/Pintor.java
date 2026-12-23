@@ -68,6 +68,16 @@ final class Pintor {
     }
 
     static void textos(Context c, Canvas cv, Escena esc, Tiempo.Foto f, int s, int H) {
+        if (f.estado.esqueleto) {
+            TextPaint q = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+            q.setTypeface(letra(c));
+            q.setTextAlign(Paint.Align.CENTER);
+            q.setColor(0xff000000 | esc.pal[5]);
+            q.setShadowLayer(.01f, s * .6f, s * .6f, 0xff000000 | esc.pal[0]);
+            q.setTextSize(14 * s);
+            cv.drawText(f.texto, esc.w * s / 2f, (esc.cajaMas() + Escena.LADO_MAS + 16) * s, q);
+            return;
+        }
         int claro = 0xff000000 | esc.pal[5], medio = 0xff000000 | esc.pal[4];
         float m = esc.margen * s, sitio = esc.inicioNumeros() * s - m - 6 * s;
         TextPaint p = new TextPaint(Paint.ANTI_ALIAS_FLAG);

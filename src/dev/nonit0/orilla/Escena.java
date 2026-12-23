@@ -24,6 +24,66 @@ public final class Escena {
         {0x2a3740, 0x55676c, 0x82918c, 0xa9b4a7, 0xcdd1be, 0xf5eedb}, // niebla
     };
 
+    /** De qué está hecho cada píxel: cada materia tiene sus propios 6 tonos. */
+    static final int CIELO = 0, ROCA = 1, BOSQUE = 2, AGUA = 3, CASA = 4, SUELO = 5;
+    static final int[][] MATERIAS = {
+        null,
+        {0x1f1a33, 0x3b3557, 0x5f5a80, 0x8d8aa6, 0xbdbccb, 0xfbf6e6},
+        {0x0b1c20, 0x15382f, 0x27583c, 0x4b8049, 0x8bb05c, 0xe6eaa8},
+        {0x0c1a3c, 0x143c6b, 0x1f6a96, 0x3f9fb8, 0x8ed3d0, 0xfff6dc},
+        {0x2a1420, 0x7a2c2c, 0xb5502f, 0xdd8f4a, 0xf5d49a, 0xfff3d6},
+        null,
+    };
+    /** Tonos fijos que se suman a los 6 de la paleta: los usan los dibujos, los textos y las barras. */
+    static final int SOL = 6, LLUEVE = 7, GATO = 8, GATO2 = 9, HOJA = 10, ROJO = 11, ROJO2 = 12, PANEL = 13, NUBE = 14, NUBE2 = 15, NUBE3 = 16;
+    private static final int[] ACENTOS = {0xffcf5c, 0x74c7ee, 0xf5a742, 0xd9702a, 0x86c46c, 0xe0574a, 0x9c2f3a};
+    /** Cielos con cambio de matiz: los tonos oscuros se van al violeta o al azul. */
+    static final int[][] CIELOS = {
+        {0x0a1030, 0x1b2257, 0x33397f, 0x5a5fa8, 0x9a97cf, 0xfff0c0},
+        {0x2a2350, 0x6a3d7c, 0xb8557f, 0xee7f74, 0xfbb483, 0xffeec2},
+        {0x123a5c, 0x1f6f9c, 0x3fa3c4, 0x86cfd0, 0xd3ecc8, 0xfff6d8},
+        {0x10305c, 0x1a5a9e, 0x2b88cf, 0x63b7e6, 0xb4e1ee, 0xfff6d8},
+        {0x2b1a3f, 0x6b2c5e, 0xb8405a, 0xec7044, 0xf9ae4a, 0xffe9a8},
+        {0x17223a, 0x2c405c, 0x486580, 0x7190a3, 0xa6bfc4, 0xf4f1dc},
+        {0x090d22, 0x161f3e, 0x28355c, 0x43547c, 0x7284a0, 0xeae6cf},
+        {0x1e2c48, 0x3d5878, 0x66859f, 0x97b0bd, 0xc9d8d6, 0xfaf3de},
+        {0x28345a, 0x506a96, 0x86a0c4, 0xb8cbe0, 0xe2ebf3, 0xffffff},
+        {0x2c3848, 0x586a76, 0x879698, 0xb0b9b0, 0xd6d8c6, 0xf7f1de},
+    };
+    /** 0: como hasta la 1.6. 1: mismos colores, menos trama. 2: un contraste frío o cálido. 3: cada cosa de su color. */
+    public static int estilo = 3;
+    private static final int[][][][] HECHAS = new int[4][][][];
+    static int[] base(int p) { return estilo == 3 ? CIELOS[p] : PALETAS[p]; }
+    public static int[] pal(Estado e) { return rampas(paleta(e))[CIELO]; }
+    static synchronized int[][] rampas(int p) {
+        int[][][] h = HECHAS[estilo];
+        if (h == null) h = HECHAS[estilo] = new int[PALETAS.length][][];
+        if (h[p] == null) {
+            int[][] r = new int[MATERIAS.length][];
+            int[] b = java.util.Arrays.copyOf(base(p), 17);
+            for (int i = 0; i < 3; i++) b[NUBE + i] = estilo == 3 ? new int[]{0xe4e8f2, 0xa9b4cf, 0x78839f}[i] : b[new int[]{5, 4, 3}[i]];
+            for (int i = 0; i < ACENTOS.length; i++) b[6 + i] = estilo == 3 ? ACENTOS[i] : b[new int[]{5, 4, 4, 3, 4, 2, 3}[i]];
+            for (int d = 0; d < 24; d += 8) b[PANEL] |= Math.round(mezcla(b[0] >> d & 255, b[1] >> d & 255, .45f)) << d;
+            for (int m = 0; m < r.length; m++) {
+                if (MATERIAS[m] == null || estilo < 2) { r[m] = b; continue; }
+                r[m] = new int[6];
+                for (int i = 0; i < 6; i++) r[m][i] =
+                    tinta(MATERIAS[m][i], b[i], estilo == 2 ? (m == AGUA || m == ROCA ? .45f : .7f) : p == 9 ? .62f : m == CASA ? .15f : m == AGUA ? .42f : .3f);
+            }
+            h[p] = r;
+        }
+        return h[p];
+    }
+    static float luzDe(int c) { return (.3f * (c >> 16 & 255) + .59f * (c >> 8 & 255) + .11f * (c & 255)) / 255; }
+    /** El color propio con la claridad de la luz del momento, y teñido por ella. */
+    static int tinta(int propio, int luz, float f) {
+        float q = mezcla(1, luzDe(luz) / Math.max(.02f, luzDe(propio)), .75f);
+        int r = 0;
+        for (int d = 0; d < 24; d += 8)
+            r |= Math.round(Math.min(255, mezcla((propio >> d & 255) * q, luz >> d & 255, f))) << d;
+        return r;
+    }
+
     static final int[] BAYER = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
 
     /** Datos de lo que hay que pintar. */
@@ -35,6 +95,8 @@ public final class Escena {
         public float fase = .5f;
         public int grados;
         public boolean hayDatos = true;
+        /** La pantalla para añadir un sitio: el lago en gris, con un «+». */
+        public boolean esqueleto;
         /** Hora elegida, 0-23. */
         public int hora;
         /** Hora actual, para marcarla aunque se mire otra; -1 si es otro día. */
@@ -48,6 +110,12 @@ public final class Escena {
     public final int[] pal;
     final Estado e;
     final float[] t;
+    final byte[] m;
+    /** Píxeles con un color fijo de la paleta ampliada, o 0. */
+    private final byte[] fijo;
+    private final int[][] rampas;
+    /** Materia con la que pinta pon(). */
+    private int de = CIELO;
     final float k;      // brillo general
     final boolean noche, cerrado;
     int solX, solY, solR;
@@ -64,8 +132,11 @@ public final class Escena {
         noche = e.momento == NOCHE;
         cerrado = e.cielo >= CUBIERTO;
         k = noche ? .58f : 1f;
-        pal = PALETAS[paleta(e)];
+        rampas = rampas(paleta(e));
+        pal = rampas[CIELO];
         t = new float[w * h];
+        m = new byte[w * h];
+        fijo = new byte[w * h];
         solR = Math.max(6, Math.round(Math.min(w, h * 1.1f) * .058f));
         float f = Math.max(0, Math.min(1, e.recorrido));
         solX = Math.round(w * (.13f + .50f * f));
@@ -115,7 +186,7 @@ public final class Escena {
     static float fbm(float x, float y) {
         return ruido(x, y) * .53f + ruido(x * 2.1f + 9, y * 2.1f) * .28f + ruido(x * 4.3f, y * 4.3f + 5) * .19f;
     }
-    void pon(int x, int y, float v) { if (x >= 0 && y >= 0 && x < w && y < h) t[y * w + x] = v; }
+    void pon(int x, int y, float v) { if (x >= 0 && y >= 0 && x < w && y < h) { t[y * w + x] = v; m[y * w + x] = (byte) de; } }
     float lee(int x, int y) { return t[Math.max(0, Math.min(h - 1, y)) * w + Math.max(0, Math.min(w - 1, x))]; }
     void rect(int x, int y, int an, int al, float v) {
         for (int j = y; j < y + al; j++) for (int i = x; i < x + an; i++) pon(i, j, v);
@@ -126,29 +197,92 @@ public final class Escena {
     /** Devuelve w*h píxeles ARGB del fotograma n. */
     public int[] pinta(int n) {
         Arrays.fill(t, 0);
-        cielo(n);
+        Arrays.fill(m, (byte) CIELO);
+        Arrays.fill(fijo, (byte) 0);
+        if (e.esqueleto) return esqueleto(n);
+        de = CIELO; cielo(n);
         if (!cerrado) astro();
         nubes();
-        montanas();
-        orillaLejana();
-        casa(n);
-        abetos();
-        agua(n);
+        de = ROCA; montanas();
+        de = BOSQUE; orillaLejana();
+        de = CASA; casa(n);
+        de = BOSQUE; abetos();
+        de = AGUA; agua(n);
         if (!cerrado) estela(n);
-        barca();
-        primerPlano();
+        de = CASA; barca();
+        de = SUELO; primerPlano();
+        de = CIELO;
         if (e.cielo == NIEBLA) bruma();
         if (e.cielo == LLUVIA || e.cielo == TORMENTA) lluvia(n);
         if (e.cielo == NIEVE) nieve(n);
         if (e.hayDatos) numeros();
         if (conBarras && e.temps != null) barras();
+        // Con menos trama, los planos quedan limpios y el punteado solo suaviza los bordes
+        float trama = estilo == 0 ? 1 : .5f;
         int[] px = new int[w * h];
         for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
-            float u = (BAYER[(y & 3) * 4 + (x & 3)] + .5f) / 16f;
+            float u = .5f + ((BAYER[(y & 3) * 4 + (x & 3)] + .5f) / 16f - .5f) * trama;
             int i = (int) Math.floor(t[y * w + x] + u);
-            px[y * w + x] = 0xff000000 | pal[Math.max(0, Math.min(5, i))];
+            px[y * w + x] = 0xff000000 | (fijo[y * w + x] > 0 ? pal[fijo[y * w + x]] : rampas[m[y * w + x]][Math.max(0, Math.min(5, i))]);
         }
         return px;
+    }
+
+    /** El mismo lago sin luz ni datos, con huecos donde irán el nombre, los grados y las barras. */
+    private int[] esqueleto(int n) {
+        for (int y = 0; y <= horizonte; y++) for (int x = 0; x < w; x++) pon(x, y, 3.2f);
+        montanas(); orillaLejana(); abetos(); agua(0); primerPlano();
+        // Silueta en planos lisos
+        int[] px = new int[w * h];
+        for (int i = 0; i < px.length; i++) {
+            float v = t[i];
+            int c = i / w >= suelo || v < .3f ? 0 : i / w > horizonte ? (v > 1.9f ? 13 : 14) : v > 3.1f ? 15 : v > 1.3f ? 14 : 13;
+            px[i] = 0xff000000 | tono(c);
+        }
+        int hueco = 0xff000000 | tono(n % 4 < 2 ? 16 : 17);
+        int a = altoNumero(), an = Math.round(a * .44f) + 3;
+        bloque(px, margen, techo + margen, 66, 9, hueco);
+        bloque(px, margen, techo + margen + 14, 44, 6, hueco);
+        for (int i = 0; i < 2; i++) bloque(px, w - margen - an - i * (an + 5), techo + margen, an, a, hueco);
+        if (conBarras) for (int i = 0; i < 24; i++) {
+            int g = Math.max(2, (int) ((w - 2 * margen) / 24f * .62f)), al = 5 + Math.round(9 * (float) Math.sin(i * Math.PI / 23));
+            bloque(px, Math.round(centroBarra(i) - g / 2f), baseBarras() - al, g, al, hueco);
+        }
+        // El botón: una tabla con el borde a trazos y el «+» en claro
+        int lado = 45, x0 = (w - lado) / 2, y0 = cajaMas(), claro = 0xff000000 | pal[5], borde = 0xff000000 | pal[4];
+        bloque(px, x0, y0 + 2, lado, lado, 0xff000000 | pal[0]);
+        bloque(px, x0, y0, lado, lado, 0xff000000 | pal[PANEL]);
+        for (int i = 3; i < lado - 3; i++) if ((i + 1) % 6 < 4) {
+            punto(px, x0 + i, y0, borde); punto(px, x0 + i, y0 + lado - 1, borde);
+            punto(px, x0, y0 + i, borde); punto(px, x0 + lado - 1, y0 + i, borde);
+        }
+        int c = lado / 2, sube = n % 4 < 2 ? 0 : 1;
+        for (int k = 0; k < 2; k++) {
+            int col = k == 0 ? 0xff000000 | pal[GATO2] : claro, dy = k == 0 ? 2 : 0;
+            bloque(px, x0 + c - 11, y0 + c - 2 + dy - sube, 23, 5, col);
+            bloque(px, x0 + c - 2, y0 + c - 11 + dy - sube, 5, 23, col);
+        }
+        return px;
+    }
+    /** Fila donde empieza el botón del «+». */
+    int cajaMas() { return Math.max(techo + margen + altoNumero() + 6, horizonte - 58); }
+    static final int LADO_MAS = 45;
+    /** Tonos apagados entre el fondo y el segundo de la paleta. */
+    private int tono(int c) {
+        float f = c == 0 ? 0 : new float[]{.35f, .55f, .8f, 1.15f, 1.35f}[c - 13];
+        int r = 0;
+        for (int d = 0; d < 24; d += 8) {
+            int a = pal[0] >> d & 255, b = pal[1] >> d & 255, q = pal[2] >> d & 255;
+            r |= Math.round(f <= 1 ? mezcla(a, b, f) : mezcla(b, q, f - 1)) << d;
+        }
+        return r;
+    }
+    private void punto(int[] px, int x, int y, int c) { if (x >= 0 && y >= 0 && x < w && y < h) px[y * w + x] = c; }
+    private void bloque(int[] px, int x, int y, int an, int al, int c) {
+        for (int j = 0; j < al; j++) for (int i = 0; i < an; i++) {
+            boolean esquina = an > 5 && al > 5 && (i == 0 || i == an - 1) && (j == 0 || j == al - 1);
+            if (!esquina) punto(px, x + i, y + j, c);
+        }
     }
 
     void cielo(int n) {
@@ -367,7 +501,10 @@ public final class Escena {
                 float v = lee(x + Math.round(onda * (3 + 10 * p)), espejo);
                 v = mezcla(v * .84f, (noche ? 1.05f : cerrado ? 2.1f : 2.35f) * (1 - .22f * p), .25f + p * .5f);
                 v += onda * (noche ? 1.7f : 2.5f) * (.5f + p * .6f);
-                t[y * w + x] = Math.max(0, Math.min(4.2f, v));
+                pon(x, y, Math.max(0, Math.min(4.2f, v)));
+                // Cerca de la orilla el agua devuelve el color de lo que refleja
+                int o = Math.max(0, espejo) * w + Math.max(0, Math.min(w - 1, x + Math.round(onda * (3 + 10 * p))));
+                if (azar(x / 3, y) > p * 1.6f + (m[o] == CIELO ? .25f : 0)) m[y * w + x] = m[o];
             }
         }
     }
@@ -404,8 +541,9 @@ public final class Escena {
             float f = x / (float) w;
             float a = (float) Math.pow(Math.abs(f - .52f) * 2, 2) * 15 + 2 + fbm(f * 16, 70) * 4;
             float brizna = azar(x, 71) > .45f ? azar(x, 72) * 6 : 0;
-            for (int y = suelo - Math.round(a + brizna); y < h; y++) pon(x, y, 0);
+            for (int y = suelo - Math.round(a + brizna); y < h; y++) { de = y < suelo + 4 ? SUELO : CIELO; pon(x, y, 0); }
         }
+        de = SUELO;
         // juncos
         for (int i = 0; i < 15; i++) {
             boolean der = i >= 11;
@@ -537,7 +675,10 @@ public final class Escena {
             int a = 4 + Math.round((e.temps[i] - mn) / rango * 15);
             float v = i < e.hora ? 4 : noche ? 3 : 2;
             for (int y = base - a; y < base; y++) for (int q = 0; q < an; q++)
-                if (!e.moja[i] || ((x + q + y) & 1) == 0) pon(x + q, y, v);
+                if (!e.moja[i] || ((x + q + y) & 1) == 0) {
+                    pon(x + q, y, v);
+                    if (estilo == 3 && i < e.hora) fijo[y * w + x + q] = (byte) (e.moja[i] ? LLUEVE : GATO);
+                }
         }
         if (e.ahora >= 0 && e.ahora != e.hora) rect(Math.round(centroBarra(e.ahora) - an / 2f), base + 1, an, 1, 5);
         icono(Math.round(centroBarra(e.hora)), base - 9);

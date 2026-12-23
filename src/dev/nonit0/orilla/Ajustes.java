@@ -20,6 +20,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
+import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
@@ -68,7 +69,7 @@ public class Ajustes extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
         int an = Math.min(getResources().getDisplayMetrics().widthPixels, dp(480));
         Pixel.s = Math.max(1, Math.round(an / 195f));
-        Pixel.pal = Escena.PALETAS[Escena.paleta(Tiempo.foto(this, Sitio.visto(this), System.currentTimeMillis()).estado)];
+        Pixel.pal = Escena.pal(Tiempo.foto(this, Sitio.visto(this), System.currentTimeMillis()).estado);
         ScrollView sc = fondo = new ScrollView(this);
         sc.setFillViewport(true);
         sc.setBackgroundColor(Pixel.color(0));
@@ -132,6 +133,16 @@ public class Ajustes extends Activity {
         if (Version.puedeSola()) l.addView(solaB, medida(14));
         miraB = Pixel.boton(this, "", false, v -> version());
         l.addView(miraB, medida(8));
+        if (getIntent().getBooleanExtra("buscar", false)) {
+            // Se viene del «+»: solo el buscador, con el teclado listo
+            titulo.setText("Añadir un sitio");
+            for (int i = 0; i < l.getChildCount(); i++) {
+                View v = l.getChildAt(i);
+                if (v != titulo && v != busca && v != fila && v != aviso && v != lista) v.setVisibility(View.GONE);
+            }
+            getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+            busca.requestFocus();
+        }
         setContentView(sc);
         monta();
         refresca(10 * Tiempo.MINUTO);
@@ -236,7 +247,7 @@ public class Ajustes extends Activity {
                 v.setImageBitmap(b[0]);
                 if (sitio == Sitio.visto(this)) {
                     // La pantalla toma los colores del sitio que se estaba viendo
-                    Pixel.pal = Escena.PALETAS[Escena.paleta(f.estado)];
+                    Pixel.pal = Escena.pal(f.estado);
                     fondo.setBackgroundColor(Pixel.color(0));
                     busca.setTextColor(Pixel.color(5)); busca.setHintTextColor(Pixel.color(4));
                     Pixel.tinta(fondo);
@@ -257,7 +268,7 @@ public class Ajustes extends Activity {
     }
     /** En la app abre ese sitio; al configurar un widget, se lo pone. */
     private void toca(int sitio) {
-        if (widgetId == 0) Sitio.mira(this, sitio);
+        if (widgetId == 0) { Sitio.mira(this, sitio); setResult(RESULT_OK); }
         else {
             Sitio.ponWidget(this, widgetId, sitio);
             Context c = getApplicationContext();
