@@ -18,7 +18,7 @@ En el widget, el paisaje abre la app, cada barra enseña su hora y el triángulo
 
 ## Actualizar
 
-Desde la 1.5.1, la app avisa cuando hay versión nueva y la instala con un botón. Con Android 12 o posterior también puede instalarla sola: se activa en Ajustes, «Instalarlas solas», y hay que permitir una vez que Orilla instale apps. Para saber si hay versión nueva pregunta a GitHub, como mucho dos veces al día; no manda ningún dato tuyo. Quien tenga la 1.5 debe instalar la 1.5.1 a mano.
+Desde la 1.5.1, la app avisa cuando hay versión nueva y la instala con un botón. Con Android 12 o posterior también puede instalarla sola: se activa en Ajustes, «Instalarlas solas», y hay que permitir una vez que Orilla instale apps. Play Protect puede pedir analizarla la primera vez que ve una versión; si se rechaza, la app no insiste y deja el botón. Para saber si hay versión nueva pregunta a GitHub, como mucho dos veces al día; no manda ningún dato tuyo. Quien tenga la 1.5 debe instalar la 1.5.1 a mano.
 
 ## Compilar
 

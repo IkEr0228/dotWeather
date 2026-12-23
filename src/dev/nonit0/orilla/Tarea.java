@@ -30,7 +30,8 @@ public class Tarea extends JobService {
     private static boolean version(Context c) {
         if (!Version.sola(c)) return true;
         if (!Version.mira(c)) return false;
-        if (Version.nueva(c) == null) return true;
+        String v = Version.nueva(c);
+        if (v == null || v.equals(Version.prefs(c).getString("fallida", ""))) return true;
         if (Version.delante > 0) return false;
         try { Version.instala(c, false); return true; } catch (java.io.IOException e) { return false; }
     }

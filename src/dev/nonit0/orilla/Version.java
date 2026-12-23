@@ -114,7 +114,7 @@ public class Version extends BroadcastReceiver {
                     s.fsync(o);
                 }
                 // Android rellena el resultado en este aviso, por eso tiene que ser modificable
-                PendingIntent r = PendingIntent.getBroadcast(c, 900, new Intent(c, Version.class).putExtra("aMano", aMano),
+                PendingIntent r = PendingIntent.getBroadcast(c, 900, new Intent(c, Version.class).putExtra("aMano", aMano).putExtra("version", v),
                     PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0));
                 s.commit(r.getIntentSender());
                 entregada = true;
@@ -152,6 +152,9 @@ public class Version extends BroadcastReceiver {
         int e = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
         instalando = false;
         error = "";
+        // Si no ha podido instalarse sola (o la han rechazado), esa versión no se vuelve a intentar: queda el botón
+        if (e != PackageInstaller.STATUS_SUCCESS && !i.getBooleanExtra("aMano", false))
+            prefs(c).edit().putString("fallida", i.getStringExtra("version")).commit();
         if (e == PackageInstaller.STATUS_PENDING_USER_ACTION) {
             Intent pide = i.getParcelableExtra(Intent.EXTRA_INTENT);
             if (i.getBooleanExtra("aMano", false) && delante > 0 && pide != null) c.startActivity(pide.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
