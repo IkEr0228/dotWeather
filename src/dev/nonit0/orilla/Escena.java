@@ -10,20 +10,6 @@ public final class Escena {
     public static final int NOCHE = 0, ALBA = 1, MANANA = 2, DIA = 3, OCASO = 4;
     public static final int FOTOGRAMAS = 4;
 
-    /** Paletas de 6 tonos, de oscuro a claro. */
-    static final int[][] PALETAS = {
-        {0x07122a, 0x10264c, 0x1d4274, 0x3a6c9c, 0x78a8c0, 0xffe9b0}, // noche
-        {0x232b47, 0x8c3a55, 0xc2505c, 0xe57d6c, 0xf6ab84, 0xffe6bd}, // alba
-        {0x0f3444, 0x11656c, 0x2a9591, 0x68c0b0, 0xb9e2cb, 0xfff3d6}, // mañana
-        {0x0f3046, 0x0f5686, 0x1b79b5, 0x47a5cb, 0x9bd6de, 0xfff3d6}, // día
-        {0x2a1626, 0x7d2328, 0xb5371f, 0xdc6620, 0xf29f3a, 0xffe2a0}, // ocaso
-        {0x101f2a, 0x243f4a, 0x3a5c63, 0x5e8482, 0x92b1a4, 0xf0efdb}, // lluvia
-        {0x070e1a, 0x10202f, 0x1c3547, 0x315365, 0x5d808b, 0xe6e6d0}, // noche cerrada
-        {0x1b2e40, 0x355a70, 0x5a8296, 0x8bacb5, 0xbfd3cf, 0xf8f1dc}, // cubierto
-        {0x25344e, 0x4c6484, 0x7f98b3, 0xb0c2d4, 0xdbe5ec, 0xffffff}, // nieve
-        {0x2a3740, 0x55676c, 0x82918c, 0xa9b4a7, 0xcdd1be, 0xf5eedb}, // niebla
-    };
-
     /** De qué está hecho cada píxel: cada materia tiene sus propios 6 tonos. */
     static final int CIELO = 0, ROCA = 1, BOSQUE = 2, AGUA = 3, CASA = 4, SUELO = 5;
     static final int[][] MATERIAS = {
@@ -37,7 +23,8 @@ public final class Escena {
     /** Tonos fijos que se suman a los 6 de la paleta: los usan los dibujos, los textos y las barras. */
     static final int SOL = 6, LLUEVE = 7, GATO = 8, GATO2 = 9, HOJA = 10, ROJO = 11, ROJO2 = 12, PANEL = 13, NUBE = 14, NUBE2 = 15, NUBE3 = 16;
     private static final int[] ACENTOS = {0xffcf5c, 0x74c7ee, 0xf5a742, 0xd9702a, 0x86c46c, 0xe0574a, 0x9c2f3a};
-    /** Cielos con cambio de matiz: los tonos oscuros se van al violeta o al azul. */
+    private static final int[] BLANCOS = {0xe4e8f2, 0xa9b4cf, 0x78839f};
+    /** Paletas de 6 tonos, de oscuro a claro. Los oscuros se van al violeta o al azul. */
     static final int[][] CIELOS = {
         {0x0a1030, 0x1b2257, 0x33397f, 0x5a5fa8, 0x9a97cf, 0xfff0c0},
         {0x2a2350, 0x6a3d7c, 0xb8557f, 0xee7f74, 0xfbb483, 0xffeec2},
@@ -50,29 +37,24 @@ public final class Escena {
         {0x28345a, 0x506a96, 0x86a0c4, 0xb8cbe0, 0xe2ebf3, 0xffffff},
         {0x2c3848, 0x586a76, 0x879698, 0xb0b9b0, 0xd6d8c6, 0xf7f1de},
     };
-    /** 0: como hasta la 1.6. 1: mismos colores, menos trama. 2: un contraste frío o cálido. 3: cada cosa de su color. */
-    public static int estilo = 3;
-    private static final int[][][][] HECHAS = new int[4][][][];
-    static int[] base(int p) { return estilo == 3 ? CIELOS[p] : PALETAS[p]; }
+    private static final int[][][] HECHAS = new int[CIELOS.length][][];
     public static int[] pal(Estado e) { return rampas(paleta(e))[CIELO]; }
     static synchronized int[][] rampas(int p) {
-        int[][][] h = HECHAS[estilo];
-        if (h == null) h = HECHAS[estilo] = new int[PALETAS.length][][];
-        if (h[p] == null) {
+        if (HECHAS[p] == null) {
             int[][] r = new int[MATERIAS.length][];
-            int[] b = java.util.Arrays.copyOf(base(p), 17);
-            for (int i = 0; i < 3; i++) b[NUBE + i] = estilo == 3 ? new int[]{0xe4e8f2, 0xa9b4cf, 0x78839f}[i] : b[new int[]{5, 4, 3}[i]];
-            for (int i = 0; i < ACENTOS.length; i++) b[6 + i] = estilo == 3 ? ACENTOS[i] : b[new int[]{5, 4, 4, 3, 4, 2, 3}[i]];
+            int[] b = java.util.Arrays.copyOf(CIELOS[p], 17);
+            for (int i = 0; i < 3; i++) b[NUBE + i] = BLANCOS[i];
+            for (int i = 0; i < ACENTOS.length; i++) b[6 + i] = ACENTOS[i];
             for (int d = 0; d < 24; d += 8) b[PANEL] |= Math.round(mezcla(b[0] >> d & 255, b[1] >> d & 255, .45f)) << d;
             for (int m = 0; m < r.length; m++) {
-                if (MATERIAS[m] == null || estilo < 2) { r[m] = b; continue; }
+                if (MATERIAS[m] == null) { r[m] = b; continue; }
                 r[m] = new int[6];
                 for (int i = 0; i < 6; i++) r[m][i] =
-                    tinta(MATERIAS[m][i], b[i], estilo == 2 ? (m == AGUA || m == ROCA ? .45f : .7f) : p == 9 ? .62f : m == CASA ? .15f : m == AGUA ? .42f : .3f);
+                    tinta(MATERIAS[m][i], b[i], p == 9 ? .62f : m == CASA ? .15f : m == AGUA ? .42f : .3f);
             }
-            h[p] = r;
+            HECHAS[p] = r;
         }
-        return h[p];
+        return HECHAS[p];
     }
     static float luzDe(int c) { return (.3f * (c >> 16 & 255) + .59f * (c >> 8 & 255) + .11f * (c & 255)) / 255; }
     /** El color propio con la claridad de la luz del momento, y teñido por ella. */
@@ -218,7 +200,7 @@ public final class Escena {
         if (e.hayDatos) numeros();
         if (conBarras && e.temps != null) barras();
         // Con menos trama, los planos quedan limpios y el punteado solo suaviza los bordes
-        float trama = estilo == 0 ? 1 : .5f;
+        float trama = .5f;
         int[] px = new int[w * h];
         for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
             float u = .5f + ((BAYER[(y & 3) * 4 + (x & 3)] + .5f) / 16f - .5f) * trama;
@@ -677,7 +659,7 @@ public final class Escena {
             for (int y = base - a; y < base; y++) for (int q = 0; q < an; q++)
                 if (!e.moja[i] || ((x + q + y) & 1) == 0) {
                     pon(x + q, y, v);
-                    if (estilo == 3 && i < e.hora) fijo[y * w + x + q] = (byte) (e.moja[i] ? LLUEVE : GATO);
+                    if (i < e.hora) fijo[y * w + x + q] = (byte) (e.moja[i] ? LLUEVE : GATO);
                 }
         }
         if (e.ahora >= 0 && e.ahora != e.hora) rect(Math.round(centroBarra(e.ahora) - an / 2f), base + 1, an, 1, 5);
