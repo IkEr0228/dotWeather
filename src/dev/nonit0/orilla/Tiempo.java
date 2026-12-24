@@ -18,7 +18,7 @@ import org.json.JSONObject;
 final class Tiempo {
     static final long MINUTO = 60_000L, HORA = 60 * MINUTO;
     /** Sube cuando la descarga trae campos nuevos, para no usar datos viejos incompletos. */
-    static final int ESQUEMA = 2;
+    static final int ESQUEMA = 3;
 
     static boolean caducado(Context c, int s, long caduca) {
         long edad = System.currentTimeMillis() - prefs(c, s).getLong("bajado", 0);
@@ -26,13 +26,22 @@ final class Tiempo {
     }
 
     static SharedPreferences prefs(Context c, int s) { return c.getSharedPreferences(s == 0 ? "orilla" : "sitio" + s, Context.MODE_PRIVATE); }
-    static String lugar(Context c, int s) { return prefs(c, s).getString("lugar", "Madrid"); }
+    /** El nombre que le ha puesto el usuario o, si no, el del sitio. */
+    static String lugar(Context c, int s) { return prefs(c, s).getString("apodo", prefs(c, s).getString("lugar", "Madrid")); }
+    /** Va aparte del nombre de verdad, que hace falta para saber cómo es el sitio. Vacío, vuelve al de verdad. */
+    static void renombra(Context c, int s, String nombre) {
+        String n = nombre.replaceAll("\\p{Cntrl}", " ").trim();
+        if (n.length() > 40) n = n.substring(0, n.offsetByCodePoints(0, n.codePointCount(0, 40))).trim();
+        SharedPreferences.Editor e = prefs(c, s).edit();
+        if (n.isEmpty() || n.equals(prefs(c, s).getString("lugar", "Madrid"))) e.remove("apodo"); else e.putString("apodo", n);
+        e.commit();
+    }
 
     static void guardaLugar(Context c, int s, String nombre, double lat, double lon) {
         prefs(c, s).edit().putString("lugar", nombre)
             .putString("lat", dosCifras(lat))
             .putString("lon", dosCifras(lon))
-            .remove("datos").remove("paraje").remove("aire").remove("bajado").remove("elegida").commit();
+            .remove("apodo").remove("datos").remove("paraje").remove("aire").remove("bajado").remove("elegida").commit();
     }
 
     private static String dosCifras(double g) { return String.format(Locale.ROOT, "%.2f", g); }
@@ -41,15 +50,21 @@ final class Tiempo {
         return dosCifras(lat).equals(p.getString("lat", "")) && dosCifras(lon).equals(p.getString("lon", ""));
     }
 
+    /** Las respuestas de Open-Meteo no llegan a 100 KB. Sin saltos a otras direcciones: nunca los usa. */
+    private static final int TOPE = 2 << 20;
     static String baja(String url) throws IOException {
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+        h.setInstanceFollowRedirects(false);
         h.setConnectTimeout(4000); h.setReadTimeout(4000);
         try {
             if (h.getResponseCode() != 200) throw new IOException("http " + h.getResponseCode());
             try (InputStream in = h.getInputStream()) {
                 ByteArrayOutputStream o = new ByteArrayOutputStream();
                 byte[] b = new byte[8192];
-                for (int n; (n = in.read(b)) > 0; ) o.write(b, 0, n);
+                for (int n; (n = in.read(b)) > 0; ) {
+                    if (o.size() + n > TOPE) throw new IOException("demasiado grande");
+                    o.write(b, 0, n);
+                }
                 return o.toString("UTF-8");
             }
         } finally { h.disconnect(); }
@@ -62,7 +77,7 @@ final class Tiempo {
         try {
             String t = baja("https://api.open-meteo.com/v1/forecast?" + donde
                 + "&current=temperature_2m,weather_code&hourly=temperature_2m,weather_code,apparent_temperature,relative_humidity_2m,"
-                + "dew_point_2m,precipitation_probability,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl,visibility,uv_index"
+                + "dew_point_2m,precipitation_probability,precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl,visibility,uv_index"
                 + "&daily=sunrise,sunset,temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max"
                 + "&timezone=auto&timeformat=unixtime&past_days=1&forecast_days=8");
             new JSONObject(t).getJSONObject("hourly").getJSONArray("temperature_2m").getDouble(0);

@@ -48,7 +48,7 @@ public class Inicio extends Activity {
     private View velo, zonaCiudad;
     private LinearLayout contenido, tiraHoras, semana, mandos;
     private HorizontalScrollView tira;
-    private TextView ahoraBoton, tituloDia, consejoT, consejoD, solT, lunaT, estado, actualizar, vacio;
+    private TextView ahoraBoton, tituloDia, consejoT, consejoD, avisoT, solT, lunaT, estado, actualizar, comparte, vacio;
     private Pixel.Dibu gato, puntos, play, solD, lunaD;
     private Consejo consejo = new Consejo();
     private final List<View> celdas = new ArrayList<>();
@@ -56,7 +56,8 @@ public class Inicio extends Activity {
     private final TextView[] medT = new TextView[6], medD = new TextView[6];
     private final Pixel.Dibu[] med = new Pixel.Dibu[6];
     private View[] conDatos;
-    private LinearLayout nueva, mas;
+    private LinearLayout nueva, mas, aviso;
+    private Pixel.Dibu avisoD;
     private TextView nuevaT, nuevaB;
     /** Ventana de versión nueva, o null si no está a la vista. */
     private Dialog ventana;
@@ -211,7 +212,7 @@ public class Inicio extends Activity {
         Version.error = "";
         new Thread(() -> {
             try { Version.instala(getApplicationContext(), true); }
-            catch (java.io.IOException e) { runOnUiThread(() -> { Version.error = Idioma.t("No he podido bajarla. Mira la conexión.", "Could not download it. Check your connection."); pintaNueva(); }); }
+            catch (java.io.IOException e) { runOnUiThread(() -> { Version.error = Version.motivo(e); pintaNueva(); }); }
         }).start();
     }
     @Override protected void onPause() {
@@ -339,6 +340,16 @@ public class Inicio extends Activity {
         mas.addView(new Pixel.Dibu(this, w -> Dibujo.huecos(w == 0 ? 60 : w)), mide(20));
         contenido.addView(mas, mide(8));
 
+        aviso = tabla(LinearLayout.HORIZONTAL);
+        aviso.setGravity(Gravity.CENTER_VERTICAL);
+        avisoD = new Pixel.Dibu(this, w -> new Cuadro(17, 14));
+        aviso.addView(avisoD);
+        avisoT = Pixel.texto(this, "", 20, Pixel.CALIDO);
+        LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(0, -2, 1);
+        ap.leftMargin = dp(12);
+        aviso.addView(avisoT, ap);
+        contenido.addView(aviso, mide(8));
+
         tituloDia = titulo("");
         contenido.addView(tituloDia, mide(8));
         tira = new HorizontalScrollView(this);
@@ -442,6 +453,8 @@ public class Inicio extends Activity {
         q.leftMargin = dp(8);
         pie.addView(Pixel.boton(this, Idioma.t("Sitios y ajustes", "Places and settings"), false, v -> ciudad()), q);
         contenido.addView(pie, mide(12));
+        comparte = Pixel.boton(this, Idioma.t("Compartir el tiempo", "Share the weather"), false, v -> comparte());
+        contenido.addView(comparte, mide(8));
         TextView cred = Pixel.texto(this, Idioma.t("Datos de Open-Meteo.com (CC BY 4.0) y CAMS", "Data from Open-Meteo.com (CC BY 4.0) and CAMS"), 17, Pixel.SUAVE);
         cred.setGravity(Gravity.CENTER_VERTICAL);
         cred.setMinHeight(dp(48));
@@ -471,6 +484,11 @@ public class Inicio extends Activity {
         play.invalidate();
         boolean hay = f.estado.hayDatos;
         for (View v : conDatos) v.setVisibility(hay ? View.VISIBLE : View.GONE);
+        comparte.setVisibility(hay ? View.VISIBLE : View.GONE);
+        // El aviso habla de lo que viene desde ahora, así que solo sale mirando el día de hoy
+        Consejo.Aviso av = hay && d == hoy ? Consejo.aviso(o, ahora) : null;
+        aviso.setVisibility(av == null ? View.GONE : View.VISIBLE);
+        if (av != null) { avisoT.setText(av.texto); avisoD.pon(av.dibujo); }
         vacio.setVisibility(hay || enMas ? View.GONE : View.VISIBLE);
         boolean cambia = Pixel.pal != palPintada;
         if (hay) {
@@ -624,6 +642,20 @@ public class Inicio extends Activity {
         if (s != null && !largo) return s;
         String f = Tiempo.fecha(o.inicio(d) + 6 * Tiempo.HORA, o.zona, largo);
         return s != null ? s + ", " + f : f.substring(0, 1).toUpperCase() + f.substring(1);
+    }
+
+    /** Lo que se está viendo, en texto, para la app que se elija. */
+    private void comparte() {
+        long ahora = System.currentTimeMillis();
+        int d = dia >= 0 && o != null && o.vale(dia) ? dia : hoy();
+        if (o == null || !o.vale(d)) return;
+        Tiempo.Foto f = Tiempo.foto(this, sitio, o, d, minuto, ahora);
+        double p = o.dv("precipitation_probability_max", d);
+        String t = f.lugar + ", " + f.reloj + ": " + f.estado.grados + (Tiempo.enFahrenheit(this) ? " °F. " : " °C. ") + f.texto + "."
+            + "\n" + Idioma.t("Mínima ", "Low ") + grados(o.dv("temperature_2m_min", d)) + Idioma.t(", máxima ", ", high ") + grados(o.dv("temperature_2m_max", d))
+            + (Double.isNaN(p) ? "" : Idioma.t(", lluvia ", ", rain ") + Math.round(p) + " %") + "."
+            + "\n" + consejo.titulo + ".";
+        startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), null));
     }
 
     // ---------- piezas ----------

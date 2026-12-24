@@ -13,7 +13,10 @@ final class Sitio {
 
     static List<Integer> todos(Context c) {
         List<Integer> r = new ArrayList<>();
-        for (String s : p(c).getString("lista", "0").split(",")) r.add(Integer.parseInt(s));
+        for (String s : p(c).getString("lista", "0").split(",")) {
+            try { int i = Integer.parseInt(s); if (i >= 0 && !r.contains(i)) r.add(i); } catch (NumberFormatException e) { /* se salta */ }
+        }
+        if (r.isEmpty()) r.add(0);
         return r;
     }
     private static void guarda(Context c, List<Integer> l) {
@@ -60,16 +63,20 @@ final class Sitio {
     static void ponAqui(Context c, int s) {
         for (int i : todos(c)) Tiempo.prefs(c, i).edit().putBoolean("aqui", i == s).commit();
     }
+    /** A menos de 6 km. La ubicación aproximada baila un par de kilómetros sin moverse del sitio. */
+    static boolean cerca(Context c, int s, double lat, double lon) {
+        SharedPreferences p = Tiempo.prefs(c, s);
+        float[] m = new float[1];
+        android.location.Location.distanceBetween(Double.parseDouble(p.getString("lat", "40.42")), Double.parseDouble(p.getString("lon", "-3.70")), lat, lon, m);
+        return m[0] < 6000;
+    }
     /** Si el móvil se ha ido lejos, ese sitio pasa a ser donde está ahora. Fuera del hilo principal. Devuelve si ha cambiado. */
     static boolean sigueme(Context c) {
         int s = aqui(c);
         if (s < 0 || c.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) return false;
         android.location.Location x = Donde.busca(c);
         if (x == null) return false;
-        SharedPreferences p = Tiempo.prefs(c, s);
-        float[] m = new float[1];
-        android.location.Location.distanceBetween(Double.parseDouble(p.getString("lat", "40.42")), Double.parseDouble(p.getString("lon", "-3.70")), x.getLatitude(), x.getLongitude(), m);
-        if (m[0] < 6000) return false;
+        if (cerca(c, s, x.getLatitude(), x.getLongitude())) return false;
         String n = Donde.nombre(c, x);
         synchronized (Sitio.class) {
             if (aqui(c) != s) return false;

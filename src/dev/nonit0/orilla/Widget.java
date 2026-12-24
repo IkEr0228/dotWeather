@@ -61,6 +61,10 @@ public class Widget extends AppWidgetProvider {
         synchronized (bien) { return bien[0]; }
     }
 
+    static boolean existe(Context c, int id) {
+        android.appwidget.AppWidgetProviderInfo i = AppWidgetManager.getInstance(c).getAppWidgetInfo(id);
+        return i != null && i.provider.getPackageName().equals(c.getPackageName());
+    }
     private static int[] puestos(Context c) {
         List<Integer> r = new ArrayList<>();
         for (Class<?> t : TAMANOS) for (int id : AppWidgetManager.getInstance(c).getAppWidgetIds(new ComponentName(c, t))) r.add(id);

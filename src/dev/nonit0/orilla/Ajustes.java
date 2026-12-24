@@ -2,6 +2,7 @@ package dev.nonit0.orilla;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.Dialog;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
@@ -9,6 +10,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
+import android.graphics.drawable.ColorDrawable;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
@@ -16,8 +18,10 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.InputFilter;
 import android.view.Gravity;
 import android.view.View;
+import android.view.Window;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
@@ -64,6 +68,8 @@ public class Ajustes extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         widgetId = getIntent().getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0);
+        // Cualquiera puede abrir esta pantalla: solo vale el número de un widget de Orilla que exista
+        if (widgetId != 0 && !Widget.existe(this, widgetId)) widgetId = 0;
         if (widgetId != 0) setResult(RESULT_OK, new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId));
 
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
@@ -89,16 +95,10 @@ public class Ajustes extends Activity {
         l.addView(cuadros, medida(4));
         otro = Pixel.texto(this, "", 24, Pixel.CLARO);
         l.addView(otro, medida(28));
-        busca = new EditText(this);
-        busca.setTypeface(Pintor.letra(this));
-        busca.setTextSize(20);
+        busca = campo();
+        busca.setFilters(new InputFilter[]{new InputFilter.LengthFilter(100)});
         busca.setHint(Idioma.t("Busca una ciudad o un pueblo", "Search for a city or town"));
-        busca.setHintTextColor(Pixel.color(4));
-        busca.setTextColor(Pixel.color(5));
-        busca.setSingleLine();
         busca.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-        busca.setBackground(new Pixel.Marco(Pixel.Marco.TABLA));
-        busca.setPadding(dp(16), dp(14), dp(16), dp(18));
         busca.setOnEditorActionListener((v, a, e) -> { buscar(); return true; });
         l.addView(busca, medida(10));
         LinearLayout fila = new LinearLayout(this);
@@ -166,7 +166,7 @@ public class Ajustes extends Activity {
     }
 
     @Override protected void onStart() { super.onStart(); Version.delante++; }
-    @Override protected void onStop() { super.onStop(); Version.delante--; }
+    @Override protected void onStop() { super.onStop(); Version.delante--; if (oye != null) { paraUbicacion(); aviso.setText(""); } }
     @Override protected void onResume() {
         super.onResume();
         hilo.post(anima);
@@ -176,7 +176,7 @@ public class Ajustes extends Activity {
         pintaVersion("");
     }
     @Override protected void onPause() { super.onPause(); hilo.removeCallbacks(anima); Version.oyente = null; }
-    @Override protected void onDestroy() { super.onDestroy(); taller.shutdownNow(); }
+    @Override protected void onDestroy() { super.onDestroy(); paraUbicacion(); taller.shutdownNow(); }
 
     // ---------- versiones ----------
     private void pintaVersion(String nota) {
@@ -211,7 +211,7 @@ public class Ajustes extends Activity {
             String nota = "";
             if (hay) {
                 try { Version.instala(getApplicationContext(), true); return; }
-                catch (java.io.IOException e) { nota = Idioma.t("No he podido bajarla. Mira la conexión.", "Could not download it. Check your connection."); }
+                catch (java.io.IOException e) { nota = Version.motivo(e); }
             } else if (!Version.mira(getApplicationContext())) nota = Idioma.t("No he podido mirarlo. Prueba en un rato.", "Could not check. Try again in a while.");
             else if (Version.nueva(this) == null) nota = Idioma.t("Es la última.", "You have the latest one.");
             String n = nota;
@@ -232,14 +232,13 @@ public class Ajustes extends Activity {
             v.setAccessibilityDelegate(Pixel.COMO_BOTON);
             v.setOnClickListener(x -> toca(sitio));
             f.addView(v, new FrameLayout.LayoutParams(-1, al));
-            if (sitios.size() > 1 && widgetId == 0) {
-                TextView q = Pixel.boton(this, Idioma.t("Quitar", "Remove"), false, x -> quita(sitio));
-                q.setTextSize(17);
-                q.setMinHeight(dp(48));
-                q.setContentDescription(Idioma.t("Quitar ", "Remove ") + Tiempo.lugar(this, sitio));
+            if (widgetId == 0) {
+                LinearLayout b = new LinearLayout(this);
+                if (sitios.size() > 1) chico(b, Idioma.t("Quitar", "Remove"), sitio, () -> quita(sitio));
+                chico(b, Idioma.t("Renombrar", "Rename"), sitio, () -> renombra(sitio));
                 FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
                 p.leftMargin = p.bottomMargin = dp(10);
-                f.addView(q, p);
+                f.addView(b, p);
             }
             cuadros.addView(f, medida(8));
             vistas.put(v, null);
@@ -396,6 +395,61 @@ public class Ajustes extends Activity {
         new Thread(() -> Widget.pintaTodos(c)).start();
     }
 
+    /** Botón pequeño encima del paisaje de un sitio. */
+    private void chico(LinearLayout fila, String texto, int sitio, Runnable al) {
+        TextView b = Pixel.boton(this, texto, false, v -> al.run());
+        b.setTextSize(17);
+        b.setMinHeight(dp(48));
+        b.setContentDescription(texto + " " + Tiempo.lugar(this, sitio));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
+        if (fila.getChildCount() > 0) p.leftMargin = dp(8);
+        fila.addView(b, p);
+    }
+    private void renombra(int sitio) {
+        Dialog d = new Dialog(this);
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(dp(16), dp(16), dp(16), dp(20));
+        l.setBackground(new Pixel.Marco(Pixel.Marco.TABLA));
+        l.addView(Pixel.texto(this, Idioma.t("¿Cómo lo llamas?", "What do you call it?"), 24, Pixel.CLARO));
+        EditText e = campo();
+        e.setText(Tiempo.lugar(this, sitio));
+        e.setSelection(e.length());
+        e.setHint(Tiempo.prefs(this, sitio).getString("lugar", "Madrid"));
+        e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(40)});
+        Runnable guarda = () -> {
+            Tiempo.renombra(this, sitio, e.getText().toString());
+            d.dismiss();
+            monta();
+            Context c = getApplicationContext();
+            new Thread(() -> Widget.pintaTodos(c)).start();
+        };
+        e.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        e.setOnEditorActionListener((v, a, k) -> { guarda.run(); return true; });
+        l.addView(e, medida(12));
+        l.addView(Pixel.texto(this, Idioma.t("Déjalo vacío para volver al nombre de siempre.", "Leave it empty to go back to the original name."), 17, Pixel.SUAVE), medida(8));
+        l.addView(Pixel.boton(this, Idioma.t("Guardar", "Save"), true, v -> guarda.run()), medida(14));
+        l.addView(Pixel.boton(this, Idioma.t("Cancelar", "Cancel"), false, v -> d.dismiss()), medida(8));
+        d.setContentView(l);
+        d.getWindow().setBackgroundDrawable(new ColorDrawable(0));
+        d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        d.show();
+        d.getWindow().setLayout(Math.min(getResources().getDisplayMetrics().widthPixels - dp(32), dp(380)), -2);
+        e.requestFocus();
+    }
+    private EditText campo() {
+        EditText e = new EditText(this);
+        e.setTypeface(Pintor.letra(this));
+        e.setTextSize(20);
+        e.setHintTextColor(Pixel.color(4));
+        e.setTextColor(Pixel.color(5));
+        e.setSingleLine();
+        e.setBackground(new Pixel.Marco(Pixel.Marco.TABLA));
+        e.setPadding(dp(16), dp(14), dp(16), dp(18));
+        return e;
+    }
+
     private void buscar() {
         String q = busca.getText().toString().trim();
         if (q.length() < 2) { aviso.setText(Idioma.t("Escribe al menos dos letras.", "Type at least two letters.")); return; }
@@ -418,16 +472,19 @@ public class Ajustes extends Activity {
         aviso.setText(Idioma.t("Elige una:", "Choose one:"));
         for (int i = 0; i < r.length(); i++) {
             JSONObject o = r.optJSONObject(i);
+            if (o == null) continue;
+            double lat = o.optDouble("latitude"), lon = o.optDouble("longitude");
+            if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) continue;
             String nombre = o.optString("name"), zona = o.optString("admin1"), pais = o.optString("country");
             TextView b = Pixel.boton(this, nombre + (zona.isEmpty() ? "" : ", " + zona) + (pais.isEmpty() ? "" : " (" + pais + ")"), false,
-                v -> elige(nombre, o.optDouble("latitude"), o.optDouble("longitude"), false));
+                v -> elige(nombre, lat, lon, false));
             b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
             lista.addView(b, medida(8));
         }
     }
 
     private void elige(String nombre, double lat, double lon, boolean aqui) {
-        int s = Sitio.agrega(this, nombre, lat, lon);
+        int ya = aqui ? Sitio.aqui(this) : -1, s = ya >= 0 && Sitio.cerca(this, ya, lat, lon) ? ya : Sitio.agrega(this, nombre, lat, lon);
         if (aqui) Sitio.ponAqui(this, s);
         lista.removeAllViews();
         busca.setText("");
@@ -442,6 +499,13 @@ public class Ajustes extends Activity {
         }).start();
     }
 
+    /** Mientras se busca la ubicación, o null. */
+    private LocationListener oye;
+    private void paraUbicacion() {
+        hilo.removeCallbacksAndMessages("ubi");
+        if (oye != null) getSystemService(LocationManager.class).removeUpdates(oye);
+        oye = null;
+    }
     private void ubicar() {
         if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, 1);
@@ -452,14 +516,15 @@ public class Ajustes extends Activity {
         if (mejor != null) { ponUbicacion(mejor); return; }
         if (!m.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) { aviso.setText(Idioma.t("Activa la ubicación del móvil o busca la ciudad.", "Turn on location or search for the city.")); return; }
         aviso.setText(Idioma.t("Buscando dónde estás…", "Finding where you are…"));
-        LocationListener oye = new LocationListener() {
-            @Override public void onLocationChanged(Location x) { hilo.removeCallbacksAndMessages("ubi"); m.removeUpdates(this); ponUbicacion(x); }
+        paraUbicacion();
+        oye = new LocationListener() {
+            @Override public void onLocationChanged(Location x) { paraUbicacion(); ponUbicacion(x); }
             @Override public void onStatusChanged(String p, int s, Bundle e) { }
             @Override public void onProviderEnabled(String p) { }
             @Override public void onProviderDisabled(String p) { }
         };
         m.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 0, 0, oye);
-        hilo.postAtTime(() -> { m.removeUpdates(oye); aviso.setText(Idioma.t("No doy con tu ubicación. Busca la ciudad.", "Could not find your location. Search for the city.")); }, "ubi", android.os.SystemClock.uptimeMillis() + 15000);
+        hilo.postAtTime(() -> { paraUbicacion(); aviso.setText(Idioma.t("No doy con tu ubicación. Busca la ciudad.", "Could not find your location. Search for the city.")); }, "ubi", android.os.SystemClock.uptimeMillis() + 15000);
     }
     @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) {
         if (r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED) ubicar();
@@ -468,7 +533,7 @@ public class Ajustes extends Activity {
     private void ponUbicacion(Location x) {
         new Thread(() -> {
             String nombre = Donde.nombre(this, x);
-            runOnUiThread(() -> elige(nombre, x.getLatitude(), x.getLongitude(), true));
+            runOnUiThread(() -> { if (!isDestroyed()) elige(nombre, x.getLatitude(), x.getLongitude(), true); });
         }).start();
     }
 

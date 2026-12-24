@@ -37,7 +37,9 @@ En la ciudad pasan coches y gente, en el prado pasta una cabra y por el desierto
 
 El sitio que añades con «Usar mi ubicación» va contigo: al abrir la app, si te has movido más de 6 km, cambia al lugar nuevo y a su paisaje.
 
-Puedes guardar hasta ocho sitios. En la app se pasa de uno a otro deslizando el paisaje; pasado el último sale un «+» para añadir otro. Cada widget puede enseñar uno distinto. Al deslizar a otro sitio en la app cambia el widget desde el que se abrió, o el único que haya. Al tocar el nombre de la ciudad se ven todos juntos.
+Puedes guardar hasta ocho sitios. En la app se pasa de uno a otro deslizando el paisaje; pasado el último sale un «+» para añadir otro. Cada widget puede enseñar uno distinto. Al deslizar a otro sitio en la app cambia el widget desde el que se abrió, o el único que haya. Al tocar el nombre de la ciudad se ven todos juntos, y ahí se les puede cambiar el nombre («Casa», «Trabajo»).
+
+Si en las próximas doce horas viene tormenta, nieve, lluvia o viento fuerte, o si el aire está mal, la app lo dice encima del día por horas. Con «Compartir el tiempo» se manda en texto a la app que elijas.
 
 La app y el widget salen en el idioma del móvil: castellano o, con cualquier otro, inglés. Con el móvil en catalán, gallego, euskera o asturiano salen en castellano.
 
@@ -45,11 +47,26 @@ La app y el widget salen en el idioma del móvil: castellano o, con cualquier ot
 
 Al abrir la app, si hay versión nueva sale una ventana con un botón para actualizar. Se puede dejar para luego o callar esa versión. Android pide confirmar la instalación y, la primera vez, dejar que Orilla instale apps. Con Android 12 o posterior también puede instalarla sola: se activa en Ajustes, «Instalarlas solas», y hay que permitir una vez que Orilla instale apps. Play Protect puede pedir analizarla la primera vez que ve una versión; si se rechaza, la app no insiste y deja el botón. Para saber si hay versión nueva pregunta a GitHub, como mucho una vez por hora y solo al abrirla, o una vez al día si se instala sola; no manda ningún dato tuyo. Quien tenga la 1.5 debe instalar la 1.5.1 a mano.
 
+## Privacidad
+
+Orilla no tiene servidor propio, cuentas, anuncios ni estadísticas. Los sitios y los ajustes se guardan solo en el móvil. Por internet sale esto, siempre por HTTPS:
+
+- A [Open-Meteo](https://open-meteo.com/en/terms): las coordenadas de cada sitio, redondeadas a dos decimales (alrededor de 1 km), para la previsión y el aire. La primera vez también las usa para la altura del terreno de alrededor y la lluvia del último año, y manda el nombre del sitio para saber cuánta gente vive allí. Al buscar una ciudad, manda lo que escribes. El nombre que le pongas tú a un sitio no sale del móvil.
+- Al servicio de mapas de Android (en la mayoría de móviles, el de Google): tu ubicación aproximada, solo si pulsas «Usar mi ubicación» o si ese sitio se mueve contigo, para saber cómo se llama el lugar.
+- A GitHub: la pregunta de si hay versión nueva y su descarga.
+
+Como en cualquier conexión, esos servicios ven la dirección IP del móvil.
+
 ## Compilar
 
-- `./construir.sh` genera `build/orilla.apk` (sin Gradle; usa el SDK de `~/Android/Sdk`).
+- `./construir.sh` genera `build/orilla.apk` (sin Gradle; usa el SDK de `~/Android/Sdk`). Si no hay clave de firma, se para; `./construir.sh --clave-nueva` crea una para tus propias compilaciones, que no podrán actualizar la Orilla publicada.
 - `Escena.java` dibuja el lago y lo común a todos, y `Paraje.java` los otros cuatro paisajes, en Java puro. `java -cp build/pc Parajes build/parajes.png` los saca todos. `java -cp build/pc Vista build/vista.png` saca una hoja con todos los cielos, sin emulador.
 - `Tiempo.java` baja y lee los datos; `Tarea.java` actualiza cada media hora; `Toque.java` responde a los toques; `Version.java` busca e instala versiones nuevas.
 - Para publicar: subir `versionCode` y `versionName`, y crear un release `vX.Y` con el archivo `orilla.apk`. La app lee el número de la etiqueta.
 - `clave.jks` y `clave.pass` no van al repo. Sin ellas no se puede actualizar la app instalada: hay que guardarlas.
-- La letra es Soft Type, con licencia OFL (`LICENCIA-FUENTE.txt`).
+
+## Licencia
+
+[MIT](LICENSE): puedes usar, cambiar y repartir el código, también en otro proyecto, siempre que conserves el aviso con el nombre de Nonit0. La letra es Soft Type y va aparte, con licencia OFL (`LICENCIA-FUENTE.txt`).
+
+Los avisos, cambiar el nombre de los sitios, compartir el tiempo y varias comprobaciones al actualizar salen de las ideas de [@Javi-Quevedo](https://github.com/Javi-Quevedo) en el [PR #1](https://github.com/Nonit0/orilla/pull/1).
