@@ -45,6 +45,9 @@ final class Tiempo {
     }
 
     private static String dosCifras(double g) { return String.format(Locale.ROOT, "%.2f", g); }
+    static double parseDouble(String s, double def) {
+        try { double v = Double.parseDouble(s); return Double.isFinite(v) ? v : def; } catch (RuntimeException e) { return def; }
+    }
     static boolean esAqui(Context c, int s, double lat, double lon) {
         SharedPreferences p = prefs(c, s);
         return dosCifras(lat).equals(p.getString("lat", "")) && dosCifras(lon).equals(p.getString("lon", ""));
@@ -109,7 +112,7 @@ final class Tiempo {
 
     /** Mira una vez por sitio cómo es: mar y montañas cerca, habitantes y lluvia. Si algo falla, se intenta en la próxima descarga. */
     private static void averigua(SharedPreferences p, String lat, String lon) {
-        double la = Double.parseDouble(lat), lo = Double.parseDouble(lon), ancho = Math.max(.05, Math.cos(Math.toRadians(la)));
+        double la = parseDouble(lat, 40.42), lo = parseDouble(lon, -3.70), ancho = Math.max(.05, Math.cos(Math.toRadians(la)));
         StringBuilder las = new StringBuilder(lat), los = new StringBuilder(lon);
         for (int km : new int[]{3, 7, 12}) for (int i = 0; i < 8; i++) {
             double a = i * Math.PI / 4, x = lo + km / 111.2 / ancho * Math.sin(a);
@@ -162,7 +165,7 @@ final class Tiempo {
             zona = TimeZone.getTimeZone(o.getString("timezone"));
             horas = o.getJSONObject("hourly"); dias = o.getJSONObject("daily"); ya = o.optJSONObject("current");
             th = horas.getJSONArray("time"); tdia = dias.getJSONArray("time");
-            lat = Double.parseDouble(p.getString("lat", "40.42")); lon = Double.parseDouble(p.getString("lon", "-3.70"));
+            lat = parseDouble(p.getString("lat", "40.42"), 40.42); lon = parseDouble(p.getString("lon", "-3.70"), -3.70);
             bajado = p.getLong("bajado", 0);
             JSONObject a = null;
             try { a = new JSONObject(p.getString("aire", "")).getJSONObject("hourly"); } catch (JSONException e) { /* sin aire */ }
@@ -314,7 +317,7 @@ final class Tiempo {
         f.lugar = lugar(c, sitio);
         Escena.Estado e = f.estado;
         e.paisaje = paisaje(c, sitio);
-        e.tropical = Math.abs(Double.parseDouble(prefs(c, sitio).getString("lat", "40.42"))) < 30;
+        e.tropical = Math.abs(parseDouble(prefs(c, sitio).getString("lat", "40.42"), 40.42)) < 30;
         if (o == null || !o.vale(dia)) {
             // Sin datos: paisaje según el reloj del móvil y aviso
             e.hayDatos = false;

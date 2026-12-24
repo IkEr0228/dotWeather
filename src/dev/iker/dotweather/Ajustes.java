@@ -256,7 +256,7 @@ public class Ajustes extends Activity {
                 f.estado.paisaje = cual < 0 ? suyo : cual;
                 f.estado.hayDatos = false;
                 int s = Math.max(2, an / 80);
-                Escena e = new Escena(an / s, al / s, f.estado);
+                Escena e = new Escena(Math.max(40, an / s), Math.max(24, al / s), f.estado);
                 e.dibujaNumeros = false;
                 int[] px = e.pinta(1);
                 int[] buf = new int[e.w * s * e.h * s];
@@ -426,10 +426,13 @@ public class Ajustes extends Activity {
         l.addView(Pixel.boton(this, Idioma.t("Guardar", "Save"), true, v -> guarda.run()), medida(16));
         l.addView(Pixel.boton(this, Idioma.t("Cancelar", "Cancel"), false, v -> d.dismiss()), medida(8));
         d.setContentView(l);
-        d.getWindow().setBackgroundDrawable(new ColorDrawable(0));
-        d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        if (d.getWindow() != null) {
+            d.getWindow().setBackgroundDrawable(new ColorDrawable(0));
+            d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
         d.show();
-        d.getWindow().setLayout(Math.min(getResources().getDisplayMetrics().widthPixels - dp(32), dp(380)), -2);
+        if (d.getWindow() != null)
+            d.getWindow().setLayout(Math.min(getResources().getDisplayMetrics().widthPixels - dp(32), dp(380)), -2);
         e.requestFocus();
     }
 

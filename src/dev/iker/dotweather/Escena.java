@@ -116,7 +116,8 @@ public final class Escena {
     public Escena(int w, int h, Estado e) { this(w, h, e, 0); }
     /** techo: filas de arriba que tapa la barra de estado. */
     public Escena(int w, int h, Estado e, int techo) {
-        this.techo = techo;
+        w = Math.max(16, w); h = Math.max(16, h);
+        this.techo = Math.max(0, Math.min(techo, h / 2));
         this.w = w; this.h = h; this.e = e;
         conBarras = h >= 125 && w >= 160;
         estrecho = w < 160 && h >= 100;
@@ -237,35 +238,46 @@ public final class Escena {
         return mask;
     }
 
-    /** Convierte una escena w×h en matriz circular LED (w*s × h*s) sobre #000000, estilo Glyph Matrix. */
+    /** Convierte una escena w×h en matriz circular LED (w*s × h*s) sobre #000000, con caché de celda y fast-path monocromo. */
     public static void pintaPuntos(int[] src, int w, int h, int s, int[] dst) {
         int W = w * s;
         if (s <= 1) { System.arraycopy(src, 0, dst, 0, w * h); return; }
         int[] mask = dotMask(s);
+        int[] tile = new int[s * s];
+        int lastRgb = -1;
         for (int y = 0; y < h; y++) {
             int rowBase = y * s * W;
             int srcRow = y * w;
             for (int x = 0; x < w; x++) {
-                int rgb = src[srcRow + x];
-                int r0 = (rgb >> 16) & 255, g0 = (rgb >> 8) & 255, b0 = rgb & 255;
+                int rgb = src[srcRow + x] & 0xffffff;
                 int xBase = rowBase + x * s;
-                if ((r0 | g0 | b0) == 0) {
+                if (rgb == 0) {
                     for (int j = 0; j < s; j++) {
                         int off = xBase + j * W;
-                        for (int i = 0; i < s; i++) dst[off + i] = 0xff000000;
+                        Arrays.fill(dst, off, off + s, 0xff000000);
                     }
                     continue;
                 }
-                for (int j = 0; j < s; j++) {
-                    int off = xBase + j * W;
-                    int mRow = j * s;
-                    for (int i = 0; i < s; i++) {
-                        int a = mask[mRow + i];
-                        if (a == 0) dst[off + i] = 0xff000000;
-                        else if (a >= 256) dst[off + i] = 0xff000000 | rgb;
-                        else dst[off + i] = 0xff000000 | (((r0 * a) >> 8) << 16) | (((g0 * a) >> 8) << 8) | ((b0 * a) >> 8);
+                if (rgb != lastRgb) {
+                    lastRgb = rgb;
+                    int r0 = (rgb >> 16) & 255, g0 = (rgb >> 8) & 255, b0 = rgb & 255;
+                    if (r0 == g0 && g0 == b0) {
+                        for (int k = 0; k < tile.length; k++) {
+                            int a = mask[k];
+                            if (a == 0) tile[k] = 0xff000000;
+                            else if (a >= 256) tile[k] = 0xff000000 | rgb;
+                            else { int v = (r0 * a) >> 8; tile[k] = 0xff000000 | (v << 16) | (v << 8) | v; }
+                        }
+                    } else {
+                        for (int k = 0; k < tile.length; k++) {
+                            int a = mask[k];
+                            if (a == 0) tile[k] = 0xff000000;
+                            else if (a >= 256) tile[k] = 0xff000000 | rgb;
+                            else tile[k] = 0xff000000 | (((r0 * a) >> 8) << 16) | (((g0 * a) >> 8) << 8) | ((b0 * a) >> 8);
+                        }
                     }
                 }
+                for (int j = 0; j < s; j++) System.arraycopy(tile, j * s, dst, xBase + j * W, s);
             }
         }
     }
@@ -724,7 +736,8 @@ public final class Escena {
 
     void barras() {
         float mn = 99, mx = -99;
-        for (float v : e.temps) { mn = Math.min(mn, v); mx = Math.max(mx, v); }
+        for (float v : e.temps) if (!Float.isNaN(v)) { mn = Math.min(mn, v); mx = Math.max(mx, v); }
+        if (mn > mx) { mn = 0; mx = 10; }
         float rango = Math.max(6, mx - mn);
         float paso = (w - 2 * margen) / 24f;
         int an = Math.max(2, (int) (paso * .56f));
@@ -733,13 +746,15 @@ public final class Escena {
             if (Math.abs(i - e.hora) * paso < 7 && i != e.hora) continue;
             int x = Math.round(centroBarra(i) - an / 2f);
             if (i == e.hora) continue;
-            int a = 4 + Math.round((e.temps[i] - mn) / rango * 15);
-            int tonoBar = i < e.hora ? (e.moja[i] ? LLUEVE : NUBE2) : NUBE3;
+            float tv = Float.isNaN(e.temps[i]) ? mn : e.temps[i];
+            int a = 4 + Math.round((tv - mn) / rango * 15);
+            boolean moja = e.moja != null && i < e.moja.length && e.moja[i];
+            int tonoBar = i < e.hora ? (moja ? LLUEVE : NUBE2) : NUBE3;
             for (int y = base - a; y < base; y++) {
                 // Segmentación sutil cada 3 filas como barra LED de Nothing
                 if (((base - 1 - y) % 3) == 2 && a > 6) continue;
                 for (int q = 0; q < an; q++)
-                    if (!e.moja[i] || ((x + q + y) & 1) == 0) fija(x + q, y, tonoBar);
+                    if (!moja || ((x + q + y) & 1) == 0) fija(x + q, y, tonoBar);
             }
         }
         // Hora real actual: punto rojo Nothing Red bajo su columna

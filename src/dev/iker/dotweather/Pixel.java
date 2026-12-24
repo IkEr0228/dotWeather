@@ -74,10 +74,12 @@ final class Pixel {
 
     interface Fuente { Cuadro dibuja(int celdas); }
 
-    /** Vista que dibuja un Cuadro como matriz circular LED nítida en resolución nativa. */
+    /** Vista que dibuja un Cuadro como matriz circular LED nítida, cacheando el Cuadro entre frames de scroll. */
     static final class Dibu extends View {
         private Fuente f;
         private final int pitchPx;
+        private Cuadro cache;
+        private int cacheCeldas = -1;
 
         Dibu(Context c, Fuente f) { this(c, f, Math.max(3, Math.round(Tema.dpf(c, 2.2f)))); }
         Dibu(Context c, Fuente f, int pitchPx) {
@@ -86,15 +88,33 @@ final class Pixel {
             this.pitchPx = Math.max(2, pitchPx);
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         }
-        void pon(Fuente f) { this.f = f; requestLayout(); invalidate(); }
+        void refresca() { cache = null; invalidate(); }
+        void pon(Fuente f) {
+            int oldW = cache == null ? -1 : cache.w;
+            int oldH = cache == null ? -1 : cache.h;
+            this.f = f;
+            cache = null;
+            if (oldW >= 0 && cacheCeldas >= 0) {
+                Cuadro q = f.dibuja(cacheCeldas);
+                cache = q;
+                if (q.w == oldW && q.h == oldH) { invalidate(); return; }
+            }
+            cacheCeldas = -1;
+            requestLayout();
+            invalidate();
+        }
+        private Cuadro cuadro(int celdas) {
+            if (cache == null || cacheCeldas != celdas) { cache = f.dibuja(celdas); cacheCeldas = celdas; }
+            return cache;
+        }
         @Override protected void onMeasure(int a, int b) {
             boolean fijo = MeasureSpec.getMode(a) == MeasureSpec.EXACTLY;
-            Cuadro q = f.dibuja(fijo ? Math.max(8, MeasureSpec.getSize(a) / pitchPx) : 0);
+            Cuadro q = cuadro(fijo ? Math.max(8, MeasureSpec.getSize(a) / pitchPx) : 0);
             setMeasuredDimension(fijo ? MeasureSpec.getSize(a) : q.w * pitchPx, q.h * pitchPx);
         }
         @Override protected void onDraw(Canvas c) {
             int celdas = Math.max(8, getWidth() / pitchPx);
-            Cuadro q = f.dibuja(celdas);
+            Cuadro q = cuadro(celdas);
             int ox = Math.max(0, (getWidth() - q.w * pitchPx) / 2);
             int oy = Math.max(0, (getHeight() - q.h * pitchPx) / 2);
             Pintor.pega(c, q, pal, ox, oy, pitchPx, true);

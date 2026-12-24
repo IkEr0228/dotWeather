@@ -13,7 +13,11 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** El paisaje Glyph Matrix a toda pantalla. Las barras LED recorren el día; deslizar cambia de sitio. */
+/**
+ * El paisaje Glyph Matrix a toda pantalla.
+ * Optimizado para 120Hz: buffer único reutilizado en worker, caché de estado sin renders duplicados,
+ * publicación thread-safe en hilo UI y reciclado inmediato de bitmaps obsoletos.
+ */
 final class Paisaje extends View {
     interface Oyente { void elige(int minuto); void otro(int paso); void agrega(); }
     static final int MAS = -1;
@@ -28,11 +32,15 @@ final class Paisaje extends View {
     private boolean pasando;
     private android.view.VelocityTracker ritmo;
     private final ExecutorService taller = Executors.newSingleThreadExecutor();
+    /** Buffer único del hilo worker para evitar asignaciones de 5+ MB en Large Object Space. */
+    private int[] bufTaller;
     private volatile int pedido = 0;
+    private String claveActual = "";
     private Tiempo.Foto foto;
     private int techo;
     private Escena esc;
     private Tiempo.Foto fotoLista;
+    /** Solo se lee y muta en el hilo UI: cero data races entre worker y onDraw. */
     private Bitmap[] cuadros;
     private int paso = 0;
     private final Paint paintBmp = new Paint();
@@ -53,35 +61,62 @@ final class Paisaje extends View {
     void anima(boolean si) { removeCallbacks(late); if (si) postDelayed(late, 420); }
     void vecinos(int antes, int despues) { lado[0] = antes; lado[1] = despues; pintaLados(); }
 
-    private static Bitmap renderFrame(Escena e, int n, int s, int[] buf) {
+    /** Solo invocar desde el hilo único `taller`. */
+    private int[] buffer(int n) {
+        if (bufTaller == null || bufTaller.length < n) bufTaller = new int[n];
+        return bufTaller;
+    }
+    private Bitmap renderFrame(Escena e, int n, int s) {
+        int W = e.w * s, H = e.h * s;
+        int[] buf = buffer(W * H);
         int[] px = e.pinta(n);
         Escena.pintaPuntos(px, e.w, e.h, s, buf);
-        Bitmap b = Bitmap.createBitmap(e.w * s, e.h * s, Bitmap.Config.RGB_565);
-        b.setPixels(buf, 0, e.w * s, 0, 0, e.w * s, e.h * s);
+        Bitmap b = Bitmap.createBitmap(W, H, Bitmap.Config.RGB_565);
+        b.setPixels(buf, 0, W, 0, 0, W, H);
         return b;
     }
 
+    private boolean enUso(Bitmap b) {
+        if (b == null) return false;
+        if (cuadros != null) for (Bitmap c : cuadros) if (c == b) return true;
+        for (Hoja h : hojas) if (h != null && h.foto0 == b) return true;
+        return false;
+    }
+    private void recicla(Bitmap b) { if (b != null && !b.isRecycled() && !enUso(b)) b.recycle(); }
+    private void reciclaTodos(Bitmap[] viejos) { if (viejos != null) for (Bitmap b : viejos) recicla(b); }
+
     private void pintaLados() {
-        if (foto == null || getWidth() == 0 || taller.isShutdown()) return;
-        int s = Pixel.s, w = getWidth() / s + 1, h = getHeight() / s, t = techo;
+        int s = Pixel.s;
+        if (foto == null || getWidth() < s || getHeight() < s || taller.isShutdown()) return;
+        int w = getWidth() / s + 1, h = getHeight() / s, t = techo;
         Escena.Estado luz = foto.estado;
         for (int k = 0; k < 2; k++) {
             int cual = k, sitio = lado[k];
             String c = sitio + " " + (sitio == MAS ? 0 : Tiempo.paisaje(getContext(), sitio)) + " " + w + " " + h + " " + t + " " + s + " "
                 + (sitio == MAS ? Escena.paleta(luz) : System.currentTimeMillis() / (10 * Tiempo.MINUTO));
             if (c.equals(clave[k])) continue;
-            clave[k] = c; hojas[k] = null;
+            clave[k] = c;
+            Hoja vieja = hojas[k];
+            hojas[k] = null;
+            if (vieja != null) recicla(vieja.foto0);
             taller.execute(() -> {
                 Hoja n = new Hoja();
                 n.foto = sitio == MAS ? Tiempo.fotoMas(luz) : ahora(sitio);
                 n.esc = new Escena(w, h, n.foto.estado, t);
                 n.esc.vivo = true;
                 n.esc.dibujaNumeros = false;
-                n.foto0 = renderFrame(n.esc, 0, s, new int[w * s * h * s]);
-                post(() -> { if (c.equals(clave[cual])) { hojas[cual] = n; if (corre != 0) invalidate(); } });
+                n.foto0 = renderFrame(n.esc, 0, s);
+                post(() -> {
+                    if (taller.isShutdown() || !c.equals(clave[cual])) { recicla(n.foto0); return; }
+                    Hoja prev = hojas[cual];
+                    hojas[cual] = n;
+                    if (prev != null) recicla(prev.foto0);
+                    if (corre != 0) invalidate();
+                });
             });
         }
     }
+
     private Tiempo.Foto ahora(int s) {
         long m = System.currentTimeMillis();
         Tiempo.Datos o = Tiempo.datos(getContext(), s);
@@ -100,41 +135,85 @@ final class Paisaje extends View {
         if (dx == 0 || Math.abs(dx) <= getWidth() / 3f && !(Math.abs(v) > 400 * d && v < 0 == dx < 0)) { lleva(0, 180, null); return; }
         pasando = true;
         lleva(-dir * getWidth(), 220, () -> {
-            Hoja n = hojas[dir > 0 ? 1 : 0];
+            int idx = dir > 0 ? 1 : 0;
+            Hoja n = hojas[idx];
+            hojas[idx] = null;
+            clave[idx] = "";
             pedido++;
+            claveActual = "";
+            Bitmap[] viejos = cuadros;
             cuadros = n == null ? null : new Bitmap[]{n.foto0};
             if (n != null) { esc = n.esc; fotoLista = n.foto; }
+            reciclaTodos(viejos);
             corre = 0; pasando = false;
             invalidate();
             oyente.otro(dir);
         });
     }
-    void cierra() { taller.shutdownNow(); }
-    void pon(Tiempo.Foto f, int techoPx) {
+    void cierra() {
+        removeCallbacks(late);
+        taller.shutdownNow();
+        Bitmap[] v = cuadros; cuadros = null;
+        reciclaTodos(v);
+        for (int k = 0; k < 2; k++) { Hoja h = hojas[k]; hojas[k] = null; if (h != null) recicla(h.foto0); }
+    }
+    void pon(Tiempo.Foto f, int techoPx) { pon(f, techoPx, false); }
+    void pon(Tiempo.Foto f, int techoPx, boolean rapido) {
         foto = f; techo = (techoPx + Pixel.s - 1) / Pixel.s;
         setContentDescription((f.estado.hayDatos ? f.reloj + ", " + f.estado.grados + Idioma.t(" grados, ", " degrees, ") : "") + f.texto);
-        encarga();
+        encarga(rapido || (arrastra && enBarras));
     }
-    @Override protected void onSizeChanged(int a, int b, int c, int d) { encarga(); pintaLados(); }
+    @Override protected void onSizeChanged(int a, int b, int c, int d) {
+        claveActual = "";
+        encarga(false);
+        pintaLados();
+    }
 
-    private void encarga() {
-        if (foto == null || getWidth() == 0 || taller.isShutdown()) return;
-        int mio = ++pedido, s = Pixel.s, w = getWidth() / s + 1, h = getHeight() / s;
+    private String firmaEstado(Tiempo.Foto f, int w, int h, int s, int t, boolean soloUno) {
+        Escena.Estado e = f.estado;
+        int th = e.temps == null ? 0 : java.util.Arrays.hashCode(e.temps);
+        int mh = e.moja == null ? 0 : java.util.Arrays.hashCode(e.moja);
+        return w + "x" + h + "@" + s + ":" + t + "|" + e.paisaje + "|" + e.cielo + "|" + e.momento + "|" + e.hora + "|" + e.ahora
+            + "|" + e.grados + "|" + e.hayDatos + "|" + e.esqueleto + "|" + e.tropical
+            + "|" + Math.round(e.recorrido * 100) + "|" + Math.round(e.fase * 100) + "|" + th + "|" + mh
+            + "|" + f.lugar + "|" + f.texto + "|" + f.reloj + "|" + soloUno;
+    }
+
+    private void encarga(boolean soloUno) {
+        int s = Pixel.s;
+        if (foto == null || getWidth() < s || getHeight() < s || taller.isShutdown()) return;
+        int w = getWidth() / s + 1, h = getHeight() / s, t = techo;
         Tiempo.Foto f = foto;
-        int t = techo;
+        String firma = firmaEstado(f, w, h, s, t, soloUno);
+        if (firma.equals(claveActual) && cuadros != null) return;
+        claveActual = firma;
+        int mio = ++pedido;
+        int cuantos = soloUno ? 1 : Escena.FOTOGRAMAS;
         taller.execute(() -> {
             if (mio != pedido) return;
             Escena e = new Escena(w, h, f.estado, t);
             e.vivo = true;
             e.dibujaNumeros = false;
-            Bitmap[] b = new Bitmap[Escena.FOTOGRAMAS];
-            int[] buf = new int[w * s * h * s];
-            for (int n = 0; n < b.length; n++) {
-                if (n > 0 && mio != pedido) return;
-                b[n] = renderFrame(e, n, s, buf);
-                if (n == 0) post(() -> {
-                    if (pasando || taller.isShutdown() || f != foto && f.estado.esqueleto != foto.estado.esqueleto) return;
-                    esc = e; fotoLista = f; cuadros = b; invalidate();
+            for (int n = 0; n < cuantos; n++) {
+                if (mio != pedido) return;
+                final int idx = n;
+                final Bitmap bmp = renderFrame(e, n, s);
+                post(() -> {
+                    if (taller.isShutdown() || pasando || mio != pedido) { recicla(bmp); return; }
+                    if (idx == 0) {
+                        Bitmap[] viejos = cuadros;
+                        Bitmap[] nuevos = new Bitmap[cuantos];
+                        nuevos[0] = bmp;
+                        esc = e; fotoLista = f; cuadros = nuevos;
+                        reciclaTodos(viejos);
+                        invalidate();
+                    } else if (cuadros != null && idx < cuadros.length) {
+                        Bitmap prev = cuadros[idx];
+                        cuadros[idx] = bmp;
+                        recicla(prev);
+                    } else {
+                        recicla(bmp);
+                    }
                 });
             }
         });
@@ -142,13 +221,15 @@ final class Paisaje extends View {
 
     @Override protected void onDraw(Canvas c) {
         c.drawColor(Tema.BG);
-        if (cuadros != null) {
+        if (cuadros != null && cuadros.length > 0) {
             Bitmap b = cuadros[paso % cuadros.length];
-            hoja(c, esc, fotoLista, b == null ? cuadros[0] : b, corre);
+            if (b == null || b.isRecycled()) b = cuadros[0];
+            if (b != null && !b.isRecycled()) hoja(c, esc, fotoLista, b, corre);
         }
         if (corre == 0) return;
         Hoja n = hojas[corre < 0 ? 1 : 0];
-        if (n != null) hoja(c, n.esc, n.foto, n.foto0, corre < 0 ? corre + getWidth() : corre - getWidth());
+        if (n != null && n.foto0 != null && !n.foto0.isRecycled())
+            hoja(c, n.esc, n.foto, n.foto0, corre < 0 ? corre + getWidth() : corre - getWidth());
     }
     private void hoja(Canvas c, Escena e, Tiempo.Foto f, Bitmap b, float x) {
         int s = Pixel.s, i = c.save();
@@ -189,13 +270,19 @@ final class Paisaje extends View {
                 else if (arrastra) { corre = Math.max(-getWidth(), Math.min(getWidth(), dx)); invalidate(); }
                 return true;
             case MotionEvent.ACTION_CANCEL:
+                boolean finScrubC = arrastra && enBarras;
+                arrastra = false; enBarras = false;
                 if (corre != 0) suelta(0, 0);
+                else if (finScrubC) encarga(false);
                 return true;
             case MotionEvent.ACTION_UP:
+                boolean finScrub = arrastra && enBarras;
                 if (arrastra && !enBarras) { mide(e); ritmo.computeCurrentVelocity(1000); suelta(corre, ritmo.getXVelocity()); }
                 else if (corre != 0) suelta(0, 0);
                 else if (!arrastra && enBarras) { oyente.elige(minutoEn(e.getX()) / 60 * 60); performClick(); }
                 else if (!arrastra && foto.estado.esqueleto) performClick();
+                arrastra = false; enBarras = false;
+                if (finScrub) encarga(false);
                 return true;
             default: return true;
         }

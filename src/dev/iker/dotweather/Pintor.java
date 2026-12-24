@@ -13,6 +13,15 @@ import android.text.TextUtils;
 
 /** Convierte la escena en matriz circular LED (Nothing OS) y dibuja encima la tipografía Doto/Space Grotesk/Space Mono. */
 final class Pintor {
+    /** Paints reutilizables por hilo: cero asignaciones en onDraw de Paisaje y Pixel.Dibu. */
+    private static final class Pinceles {
+        final Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Paint scrim = new Paint();
+        final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        float scrimH = -1f;
+    }
+    private static final ThreadLocal<Pinceles> PINCELES = ThreadLocal.withInitial(Pinceles::new);
+
     static final class Hoja {
         Bitmap[] fotos; boolean conBarras;
         /** Parte del alto, desde abajo, que ocupan las barras y su hora. */
@@ -68,7 +77,7 @@ final class Pintor {
         pega(cv, q, pal, x * s, y * s, s, true);
     }
     static void pega(Canvas cv, Cuadro q, int[] pal, int oxPx, int oyPx, int s, boolean coordsPx) {
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        Paint p = PINCELES.get().dot;
         float r = Math.max(0.9f, s * 0.41f);
         float half = s * 0.5f;
         for (int j = 0; j < q.h; j++) for (int i = 0; i < q.w; i++) {
@@ -84,21 +93,26 @@ final class Pintor {
     }
     static void textos(Context c, Canvas cv, Escena esc, Tiempo.Foto f, int s, int H, boolean conReloj) {
         int W = esc.w * s;
+        Pinceles ps = PINCELES.get();
+        TextPaint p = ps.tp;
+        p.setFontFeatureSettings(null);
+        p.setTextAlign(Paint.Align.LEFT);
         if (f.estado.esqueleto) {
-            TextPaint q = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-            q.setTypeface(Tema.sansMed(c));
-            q.setTextAlign(Paint.Align.CENTER);
-            q.setColor(Tema.FG);
-            q.setTextSize(11 * s);
-            cv.drawText(f.texto, W / 2f, (esc.cajaMas() + Escena.LADO_MAS + 14) * s, q);
+            p.setTypeface(Tema.sansMed(c));
+            p.setTextAlign(Paint.Align.CENTER);
+            p.setColor(Tema.FG);
+            p.setTextSize(11 * s);
+            cv.drawText(f.texto, W / 2f, (esc.cajaMas() + Escena.LADO_MAS + 14) * s, p);
             return;
         }
 
-        // Velo superior OLED muy sutil (negro -> transparente) para asegurar contraste >10:1 sin sombras en texto
+        // Velo superior OLED sutil en caché (negro -> transparente) para contraste >10:1 sin reasignar shader
         float scrimH = Math.min(H * 0.42f, (esc.techo + esc.margen + 48) * s);
-        Paint scrim = new Paint();
-        scrim.setShader(new LinearGradient(0, 0, 0, scrimH, 0xD8000000, 0x00000000, Shader.TileMode.CLAMP));
-        cv.drawRect(0, 0, W, scrimH, scrim);
+        if (Math.abs(scrimH - ps.scrimH) > 0.5f) {
+            ps.scrimH = scrimH;
+            ps.scrim.setShader(new LinearGradient(0, 0, 0, scrimH, 0xD8000000, 0x00000000, Shader.TileMode.CLAMP));
+        }
+        cv.drawRect(0, 0, W, scrimH, ps.scrim);
 
         float m = esc.margen * s;
         boolean app = esc.techo > 0;
@@ -106,21 +120,21 @@ final class Pintor {
         // Temperatura principal en Doto (arriba a la derecha, redonda, nítida)
         float tempLeft = W - m;
         if (f.estado.hayDatos) {
-            TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-            tp.setTypeface(Tema.doto(c));
-            tp.setColor(Tema.FG);
-            tp.setTextAlign(Paint.Align.RIGHT);
-            tp.setFontFeatureSettings("tnum");
+            p.setTypeface(Tema.doto(c));
+            p.setColor(Tema.FG);
+            p.setTextAlign(Paint.Align.RIGHT);
+            p.setFontFeatureSettings("tnum");
             float tSize = Math.min(Math.min(38f * s, W * 0.30f), esc.suelo * s * 0.34f);
-            tp.setTextSize(tSize);
+            p.setTextSize(tSize);
             String tempStr = f.estado.grados + "°";
             float ty = (esc.techo + esc.margen) * s + tSize * 0.78f;
-            cv.drawText(tempStr, W - m, ty, tp);
-            tempLeft = W - m - tp.measureText(tempStr) - 8 * s;
+            cv.drawText(tempStr, W - m, ty, p);
+            tempLeft = W - m - p.measureText(tempStr) - 8 * s;
         }
 
         // Ciudad y estado del tiempo
-        TextPaint p = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        p.setTextAlign(Paint.Align.LEFT);
+        p.setFontFeatureSettings(null);
         p.setTypeface(Tema.sansMed(c));
         p.setColor(Tema.FG);
         p.setTextSize((esc.estrecho ? 10.5f : 12.5f) * s);
@@ -140,11 +154,9 @@ final class Pintor {
         String lugar = TextUtils.ellipsize(f.lugar, p, sitio - (app ? 9 * s : 0), TextUtils.TruncateAt.END).toString();
         cv.drawText(lugar, m, y, p);
         if (app) {
-            // Punto de ubicación minimalista en Nothing Red
-            Paint dotP = new Paint(Paint.ANTI_ALIAS_FLAG);
-            dotP.setColor(Tema.RED);
+            ps.dot.setColor(Tema.RED);
             float dotX = m + p.measureText(lugar) + 5 * s;
-            cv.drawCircle(dotX, y - 3.6f * s, Math.max(2.2f, 1.8f * s), dotP);
+            cv.drawCircle(dotX, y - 3.6f * s, Math.max(2.2f, 1.8f * s), ps.dot);
         }
 
         p.setTypeface(Tema.sans(c));
@@ -163,25 +175,24 @@ final class Pintor {
         if (!esc.conBarras || f.estado.temps == null) return;
 
         // Etiquetas horarias en Space Mono tabular
-        TextPaint mp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-        mp.setTypeface(Tema.mono(c));
-        mp.setFontFeatureSettings("tnum");
-        mp.setTextAlign(Paint.Align.CENTER);
-        mp.setTextSize(7.2f * s);
-        mp.setColor(Tema.SECONDARY);
+        p.setTypeface(Tema.mono(c));
+        p.setFontFeatureSettings("tnum");
+        p.setTextAlign(Paint.Align.CENTER);
+        p.setTextSize(7.2f * s);
+        p.setColor(Tema.SECONDARY);
         for (int h = 0; h < 24; h += 6) {
             String t = Tiempo.hora(h);
-            float tw = mp.measureText(t) / 2f;
+            float tw = p.measureText(t) / 2f;
             float hx = Math.max(m + tw, Math.min(W - m - tw, esc.centroBarra(h) * s));
-            cv.drawText(t, hx, H - 3.5f * s, mp);
+            cv.drawText(t, hx, H - 3.5f * s, p);
         }
 
         // Hora seleccionada encima del icono activo
-        mp.setColor(Tema.FG);
-        mp.setTextSize(8.6f * s);
-        float medioReloj = mp.measureText(f.reloj) / 2f;
+        p.setColor(Tema.FG);
+        p.setTextSize(8.6f * s);
+        float medioReloj = p.measureText(f.reloj) / 2f;
         float x = Math.max(m + medioReloj, Math.min(W - m - medioReloj, esc.centroBarra(f.estado.hora) * s));
-        cv.drawText(f.reloj, x, (esc.baseBarras() - 21) * s, mp);
+        cv.drawText(f.reloj, x, (esc.baseBarras() - 21) * s, p);
     }
 
     private static void recorta(Canvas cv, int w, int h, float r) {

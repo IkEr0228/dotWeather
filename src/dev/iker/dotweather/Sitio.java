@@ -67,7 +67,9 @@ final class Sitio {
     static boolean cerca(Context c, int s, double lat, double lon) {
         SharedPreferences p = Tiempo.prefs(c, s);
         float[] m = new float[1];
-        android.location.Location.distanceBetween(Double.parseDouble(p.getString("lat", "40.42")), Double.parseDouble(p.getString("lon", "-3.70")), lat, lon, m);
+        android.location.Location.distanceBetween(
+            Tiempo.parseDouble(p.getString("lat", "40.42"), 40.42),
+            Tiempo.parseDouble(p.getString("lon", "-3.70"), -3.70), lat, lon, m);
         return m[0] < 6000;
     }
     /** Si el móvil se ha ido lejos, ese sitio pasa a ser donde está ahora. Fuera del hilo principal. Devuelve si ha cambiado. */

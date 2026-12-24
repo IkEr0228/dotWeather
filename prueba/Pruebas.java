@@ -132,7 +132,56 @@ public class Pruebas {
         float fase = Astro.fase(1797980400000L);
         check("astro phase in [0,1]", fase >= 0f && fase <= 1f);
 
-        // 7. Recursos obligatorios presentes
+        // 7. Casos límite y regresiones de seguridad/robustez
+        {
+            // Dimensiones cero/negativas no deben lanzar ArithmeticException ni ArrayIndexOutOfBounds
+            Escena.Estado e = new Escena.Estado();
+            e.temps = new float[]{Float.NaN, Float.NaN, -35f, 52f};
+            e.moja = null;
+            e.grados = -42;
+            Escena tiny = new Escena(0, -10, e, 999);
+            check("Escena clamped w>=16", tiny.w >= 16);
+            check("Escena clamped h>=16", tiny.h >= 16);
+            int[] pxTiny = tiny.pinta(0);
+            check("Escena tiny renders safely", pxTiny.length == tiny.w * tiny.h);
+
+            // Escena con barra NaN completa y temperaturas extremas
+            Escena.Estado nanState = new Escena.Estado();
+            nanState.temps = new float[24];
+            java.util.Arrays.fill(nanState.temps, Float.NaN);
+            nanState.moja = new boolean[24];
+            nanState.grados = 55;
+            Escena nanEsc = new Escena(180, 190, nanState);
+            check("Escena all-NaN temps renders safely", nanEsc.pinta(0).length == 180 * 190);
+
+            // Equivalencia de pintaPuntos: negro puro, monocromo y Nothing Red
+            int[] sample = {0xFF000000, 0xFFF2F2F2, 0xFFD71921, 0xFF8C8C8C};
+            int[] dst = new int[4 * 6 * 6];
+            Escena.pintaPuntos(sample, 4, 1, 6, dst);
+            // Celda 0 (negro) toda negra
+            boolean allBlack = true;
+            for (int y = 0; y < 6; y++) for (int x = 0; x < 6; x++) if ((dst[y * 24 + x] & 0xFFFFFF) != 0) allBlack = false;
+            check("pintaPuntos pure black cell stays pure black", allBlack);
+            // Centro de celda 2 (Nothing Red) debe ser exactamente #D71921
+            check("pintaPuntos red dot center exact", (dst[3 * 24 + 2 * 6 + 3] & 0xFFFFFF) == 0xD71921);
+            // Esquina de celda 2 debe ser #000000
+            check("pintaPuntos red dot corner black", (dst[0 * 24 + 2 * 6 + 0] & 0xFFFFFF) == 0x000000);
+
+            // Presupuesto de rendimiento: 1 frame completo 180x218 (s=6) < 25 ms en JVM
+            Escena.Estado pe = new Escena.Estado();
+            pe.paisaje = 2; pe.cielo = Escena.LLUVIA; pe.momento = Escena.NOCHE; pe.hora = 18; pe.ahora = 18;
+            pe.temps = new float[24]; pe.moja = new boolean[24];
+            Escena pesc = new Escena(180, 218, pe);
+            pesc.dibujaNumeros = false;
+            int[] pbuf = new int[180 * 6 * 218 * 6];
+            for (int i = 0; i < 10; i++) { int[] p = pesc.pinta(i & 3); Escena.pintaPuntos(p, 180, 218, 6, pbuf); }
+            long t0 = System.nanoTime();
+            for (int i = 0; i < 20; i++) { int[] p = pesc.pinta(i & 3); Escena.pintaPuntos(p, 180, 218, 6, pbuf); }
+            double ms = (System.nanoTime() - t0) / 1e6 / 20.0;
+            check("perf 180x218@6 < 25ms (" + String.format(java.util.Locale.US, "%.2f", ms) + "ms)", ms < 25.0);
+        }
+
+        // 8. Recursos obligatorios presentes
         for (String path : new String[]{
             "res/font/doto.ttf", "res/font/space_grotesk.otf", "res/font/space_grotesk_medium.otf", "res/font/space_mono.ttf",
             "res/drawable/icono_fondo.png", "res/drawable/previa.png", "res/drawable/previa_ancho.png", "res/drawable/previa_chico.png"
