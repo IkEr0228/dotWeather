@@ -33,7 +33,7 @@
 
 Интерфейс построен на строгой тёмной монохромной OLED-палитре Nothing OS (`#000000` · `#0E0E0E` · `#1A1A1A` · `#2A2A2A` · `#4A4A4A` · `#8C8C8C` · `#F2F2F2`), где **Nothing Red (`#D71921`)** выделяет только один живой индикатор на экране (активный час, стрелка компаса, предупреждение УФ/AQI, текущая позиция солнца, выбранный город).
 
-В типографике используются свободные OFL-шрифты: **Doto** (круглая dot-matrix гарнитура для цифр), **Space Grotesk** (интерфейс) и **Space Mono** (табличное время и телеметрия).
+В типографике используются свободные OFL-шрифты: **Doto** (круглая dot-matrix гарнитура для цифр), **Manrope** (интерфейс с полной нативной кириллицей) и **JetBrains Mono** (табличное время и телеметрия). Поддерживаются **русский**, **английский** и **испанский** языки с переключателем прямо в настройках (`Авто · RU · EN · ES`).
 
 ![Dot-matrix иконки погоды, пиктограммы советов, фазы луны, дуга солнца и атмосферные датчики](hoja.png)
 
@@ -63,7 +63,7 @@ Gradle не нужен — сборка идёт напрямую через JDK
 # Обычная сборка -> build/dotWeather.apk
 ./construir.sh
 
-# Автоматические тесты (1 073 проверки: OLED-палитры, все пейзажи, LED-растеризатор, иконки, WMO-коды)
+# Автоматические тесты (1 089 проверок: OLED-палитры, все пейзажи, LED-растеризатор, иконки, RU/EN/ES, WMO-коды)
 java -Djava.awt.headless=true -cp build/pc Pruebas
 
 # Генерация превью-листов на ПК без эмулятора Android
@@ -80,7 +80,7 @@ java -Djava.awt.headless=true -cp build/pc Widgets build/widgets.png
 - **[@IkEr0228](https://github.com/IkEr0228)** — автор и мейнтейнер форка **dotWeather** (редизайн в тёмную стилистику Nothing OS, рендерер круглой LED-матрицы Glyph-Matrix, приборная телеметрия, типографика Doto/Space, редизайн иконок и виджетов, набор автотестов).
 - **[@Nonit0](https://github.com/Nonit0)** — автор оригинального проекта [Orilla](https://github.com/Nonit0/orilla), движка на чистом Java и процедурных пейзажей, от которого сделан форк.
 - **[@Javi-Quevedo](https://github.com/Javi-Quevedo)** — участник оригинального репозитория (погодные предупреждения, переименование мест, шеринг прогноза в [Orilla PR #1](https://github.com/Nonit0/orilla/pull/1)).
-- **Вдохновение и шрифты**: [Nothing OS](https://nothing.tech), [glyph-rice](https://github.com/yasakei/glyph-rice) от [@Nebelung-cloud](https://github.com/Nebelung-cloud) / [@yasakei](https://github.com/yasakei), шрифты [Doto](https://github.com/oliverlalan/Doto), Space Grotesk и Space Mono (OFL, см. [LICENCIA-FUENTE.txt](LICENCIA-FUENTE.txt)).
+- **Вдохновение и шрифты**: [Nothing OS](https://nothing.tech), [glyph-rice](https://github.com/yasakei/glyph-rice) от [@Nebelung-cloud](https://github.com/Nebelung-cloud) / [@yasakei](https://github.com/yasakei), шрифты [Doto](https://github.com/oliverlalan/Doto), [Manrope](https://github.com/sharanda/manrope) и [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) (OFL, см. [LICENCIA-FUENTE.txt](LICENCIA-FUENTE.txt)).
 
 ## Лицензия
 

@@ -249,12 +249,12 @@ final class Tiempo {
         millas = si;
     }
     private static double enSuUnidad(double km) { return millas ? km / 1.609344 : km; }
-    static String viento(double kmh) { return Math.round(enSuUnidad(kmh)) + (millas ? " mph" : " km/h"); }
+    static String viento(double kmh) { return Math.round(enSuUnidad(kmh)) + (millas ? Idioma.t(" mph", " mph", " миль/ч") : Idioma.t(" km/h", " km/h", " км/ч")); }
     static String racha(double kmh) { return String.valueOf(Math.round(enSuUnidad(kmh))); }
     static String distancia(double km) {
         double v = enSuUnidad(km);
-        if (!millas) return v < 1 ? Math.round(v * 1000) + " m" : Math.round(v) + " km";
-        return (v < 1 ? String.format(Locale.ROOT, "%.1f", v).replace(".", Idioma.t(",", ".")) : String.valueOf(Math.round(v))) + " mi";
+        if (!millas) return v < 1 ? Math.round(v * 1000) + Idioma.t(" m", " m", " м") : Math.round(v) + Idioma.t(" km", " km", " км");
+        return (v < 1 ? String.format(Locale.ROOT, "%.1f", v).replace(".", Idioma.t(",", ".", ",")) : String.valueOf(Math.round(v))) + Idioma.t(" mi", " mi", " миль");
     }
 
     // Y con las horas: todas las que se enseñan salen de aquí
@@ -278,6 +278,7 @@ final class Tiempo {
     static String hora(int h) { return doce ? (h + 11) % 12 + 1 + (h % 24 < 12 ? "\u00a0am" : "\u00a0pm") : h + ":00"; }
 
     static Datos datos(Context c, int s) {
+        Sitio.cargaIdioma(c);
         en24(c);
         enFahrenheit(c);
         enMillas(c);
@@ -293,7 +294,7 @@ final class Tiempo {
     /** La pantalla para añadir un sitio, con la luz del que se estaba viendo. */
     static Foto fotoMas(Escena.Estado luz) {
         Foto f = new Foto();
-        f.texto = Idioma.t("Añadir un sitio", "Add a place");
+        f.texto = Idioma.t("Añadir un sitio", "Add a place", "Добавить место");
         f.estado.cielo = luz.cielo; f.estado.momento = luz.momento;
         f.estado.hayDatos = false; f.estado.esqueleto = true;
         return f;
@@ -324,7 +325,9 @@ final class Tiempo {
             int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
             e.hora = h;
             e.momento = h < 7 || h > 20 ? Escena.NOCHE : h < 12 ? Escena.MANANA : Escena.DIA;
-            f.texto = prefs(c, sitio).getBoolean("fallo", false) ? Idioma.t("Sin conexión. Toca para reintentar", "Offline. Tap to try again") : Idioma.t("Buscando el tiempo…", "Getting the weather…");
+            f.texto = prefs(c, sitio).getBoolean("fallo", false)
+                ? Idioma.t("Sin conexión. Toca para reintentar", "Offline. Tap to try again", "Нет сети. Нажми для повтора")
+                : Idioma.t("Buscando el tiempo…", "Getting the weather…", "Загрузка погоды…");
             return f;
         }
         boolean hoy = dia == o.dia(ahora), presente = minuto < 0;
@@ -352,13 +355,13 @@ final class Tiempo {
         momentoDelDia(e, momento, s, q, dia > 0 ? o.pone(dia - 1) : q - 24 * HORA, dia + 1 < o.cuantos() ? o.sale(dia + 1) : s + 24 * HORA);
         f.texto = nombre(codigo, e.momento == Escena.NOCHE);
         if (e.cielo < Escena.CUBIERTO) {
-            if (e.momento == Escena.ALBA) f.texto = Idioma.t("Amanece ", "Sunrise ") + reloj(s, o.zona);
-            if (e.momento == Escena.OCASO) f.texto = Idioma.t("Puesta ", "Sunset ") + reloj(q, o.zona);
+            if (e.momento == Escena.ALBA) f.texto = Idioma.t("Amanece ", "Sunrise ", "Восход ") + reloj(s, o.zona);
+            if (e.momento == Escena.OCASO) f.texto = Idioma.t("Puesta ", "Sunset ", "Закат ") + reloj(q, o.zona);
         }
-        if (!hoy) { String d = fecha(momento, o.zona, true); f.texto = d.substring(0, 1).toUpperCase(Locale.ROOT) + d.substring(1) + ". " + f.texto; }
+        if (!hoy) { String d = fecha(momento, o.zona, true); f.texto = d.substring(0, 1).toUpperCase(Locale.ROOT) + d.substring(1) + " · " + f.texto; }
         if (ahora - o.bajado > 3 * HORA) {
             long hace = (ahora - o.bajado) / HORA;
-            f.texto += Idioma.t(" · datos de hace ", " · data age: ") + (hace < 48 ? hace + " h" : hace / 24 + Idioma.t(" días", " days"));
+            f.texto += Idioma.t(" · datos de hace ", " · data age: ", " · данные ") + (hace < 48 ? hace + Idioma.t(" h", " h", " ч") : hace / 24 + Idioma.t(" días", " days", " дн"));
         }
         return f;
     }
@@ -384,35 +387,57 @@ final class Tiempo {
         return hora(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE));
     }
 
-    /** «jueves 24» o «jue 24». */
+    /** «jueves 24» / «jue 24» / «четверг 24» / «Чт 24». */
     static String fecha(long ms, TimeZone z, boolean largo) {
         Calendar c = Calendar.getInstance(z);
         c.setTimeInMillis(ms);
-        String n = new String[]{Idioma.t("domingo", "Sunday"), Idioma.t("lunes", "Monday"), Idioma.t("martes", "Tuesday"), Idioma.t("miércoles", "Wednesday"), Idioma.t("jueves", "Thursday"), Idioma.t("viernes", "Friday"), Idioma.t("sábado", "Saturday")}[c.get(Calendar.DAY_OF_WEEK) - 1];
-        return (largo ? n : n.substring(0, 3)) + " " + c.get(Calendar.DAY_OF_MONTH);
+        int dow = c.get(Calendar.DAY_OF_WEEK) - 1;
+        String n;
+        if (largo) {
+            n = new String[]{
+                Idioma.t("domingo", "Sunday", "воскресенье"),
+                Idioma.t("lunes", "Monday", "понедельник"),
+                Idioma.t("martes", "Tuesday", "вторник"),
+                Idioma.t("miércoles", "Wednesday", "среда"),
+                Idioma.t("jueves", "Thursday", "четверг"),
+                Idioma.t("viernes", "Friday", "пятница"),
+                Idioma.t("sábado", "Saturday", "суббота")
+            }[dow];
+        } else {
+            n = new String[]{
+                Idioma.t("dom", "Sun", "Вс"),
+                Idioma.t("lun", "Mon", "Пн"),
+                Idioma.t("mar", "Tue", "Вт"),
+                Idioma.t("mié", "Wed", "Ср"),
+                Idioma.t("jue", "Thu", "Чт"),
+                Idioma.t("vie", "Fri", "Пт"),
+                Idioma.t("sáb", "Sat", "Сб")
+            }[dow];
+        }
+        return n + " " + c.get(Calendar.DAY_OF_MONTH);
     }
 
     static String nombre(int c, boolean noche) {
         switch (c) {
-            case 0: return noche ? Idioma.t("Noche despejada", "Clear night") : Idioma.t("Despejado", "Clear");
-            case 1: return Idioma.t("Casi despejado", "Mostly clear");
-            case 2: return Idioma.t("Nubes y claros", "Partly cloudy");
-            case 3: return Idioma.t("Nublado", "Cloudy");
-            case 45: return Idioma.t("Niebla", "Fog");
-            case 48: return Idioma.t("Niebla helada", "Freezing fog");
-            case 51: case 53: case 55: return Idioma.t("Llovizna", "Drizzle");
-            case 56: case 57: case 66: case 67: return Idioma.t("Lluvia helada", "Freezing rain");
-            case 61: return Idioma.t("Lluvia débil", "Light rain");
-            case 63: return Idioma.t("Lluvia", "Rain");
-            case 65: return Idioma.t("Lluvia fuerte", "Heavy rain");
-            case 71: return Idioma.t("Nieve débil", "Light snow");
-            case 73: case 77: return Idioma.t("Nieve", "Snow");
-            case 75: return Idioma.t("Nieve fuerte", "Heavy snow");
-            case 80: case 81: return Idioma.t("Chubascos", "Showers");
-            case 82: return Idioma.t("Chubascos fuertes", "Heavy showers");
-            case 85: case 86: return Idioma.t("Chubascos de nieve", "Snow showers");
-            case 95: return Idioma.t("Tormenta", "Storm");
-            case 96: case 99: return Idioma.t("Tormenta con granizo", "Storm with hail");
+            case 0: return noche ? Idioma.t("Noche despejada", "Clear night", "Ясная ночь") : Idioma.t("Despejado", "Clear", "Ясно");
+            case 1: return Idioma.t("Casi despejado", "Mostly clear", "Малооблачно");
+            case 2: return Idioma.t("Nubes y claros", "Partly cloudy", "Переменная облачность");
+            case 3: return Idioma.t("Nublado", "Cloudy", "Пасмурно");
+            case 45: return Idioma.t("Niebla", "Fog", "Туман");
+            case 48: return Idioma.t("Niebla helada", "Freezing fog", "Изморозь");
+            case 51: case 53: case 55: return Idioma.t("Llovizna", "Drizzle", "Морось");
+            case 56: case 57: case 66: case 67: return Idioma.t("Lluvia helada", "Freezing rain", "Ледяной дождь");
+            case 61: return Idioma.t("Lluvia débil", "Light rain", "Небольшой дождь");
+            case 63: return Idioma.t("Lluvia", "Rain", "Дождь");
+            case 65: return Idioma.t("Lluvia fuerte", "Heavy rain", "Сильный дождь");
+            case 71: return Idioma.t("Nieve débil", "Light snow", "Небольшой снег");
+            case 73: case 77: return Idioma.t("Nieve", "Snow", "Снег");
+            case 75: return Idioma.t("Nieve fuerte", "Heavy snow", "Сильный снег");
+            case 80: case 81: return Idioma.t("Chubascos", "Showers", "Ливень");
+            case 82: return Idioma.t("Chubascos fuertes", "Heavy showers", "Сильный ливень");
+            case 85: case 86: return Idioma.t("Chubascos de nieve", "Snow showers", "Снегопад");
+            case 95: return Idioma.t("Tormenta", "Storm", "Гроза");
+            case 96: case 99: return Idioma.t("Tormenta con granizo", "Storm with hail", "Гроза с градом");
             default: return "";
         }
     }

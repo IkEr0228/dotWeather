@@ -181,9 +181,26 @@ public class Pruebas {
             check("perf 180x218@6 < 25ms (" + String.format(java.util.Locale.US, "%.2f", ms) + "ms)", ms < 25.0);
         }
 
-        // 8. Recursos obligatorios presentes
+        // 8. Idioma RU / EN / ES y localización
+        {
+            String prev = Idioma.elegido;
+            Idioma.elegido = "ru";
+            check("Idioma ru active", Idioma.ru() && "ru".equals(Idioma.codigo()));
+            check("Idioma ru string", "Ветер".equals(Idioma.t("Viento", "Wind", "Ветер")));
+            check("Astro ru full moon", "Полнолуние".equals(Astro.nombre(0.5f)));
+            Idioma.elegido = "en";
+            check("Idioma en active", !Idioma.ru() && !Idioma.es() && "en".equals(Idioma.codigo()));
+            check("Astro en full moon", "Full moon".equals(Astro.nombre(0.5f)));
+            Idioma.elegido = "es";
+            check("Idioma es active", Idioma.es() && "es".equals(Idioma.codigo()));
+            check("Astro es full moon", "Luna llena".equals(Astro.nombre(0.5f)));
+            Idioma.elegido = prev;
+        }
+
+        // 9. Recursos obligatorios presentes
         for (String path : new String[]{
-            "res/font/doto.ttf", "res/font/space_grotesk.otf", "res/font/space_grotesk_medium.otf", "res/font/space_mono.ttf",
+            "res/font/doto.ttf", "res/font/manrope.ttf", "res/font/manrope_medium.ttf", "res/font/jetbrains_mono.ttf",
+            "res/values-ru/v.xml",
             "res/drawable/icono_fondo.png", "res/drawable/previa.png", "res/drawable/previa_ancho.png", "res/drawable/previa_chico.png"
         }) {
             File f = new File(path);

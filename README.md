@@ -33,7 +33,7 @@ Lake, coast, city, meadow, and desert — chosen automatically from local terrai
 
 Built around a strict Nothing OS Mono Dark OLED ramp (`#000000` · `#0E0E0E` · `#1A1A1A` · `#2A2A2A` · `#4A4A4A` · `#8C8C8C` · `#F2F2F2`) with **Nothing Red (`#D71921`)** reserved strictly for the single live indicator on screen (active hour, compass pointer, high UV / poor AQI warning, live solar position, active location).
 
-Typography uses OFL-licensed **Doto** (rounded dot-matrix figures), **Space Grotesk** (UI), and **Space Mono** (tabular timestamps and telemetry).
+Typography uses OFL-licensed **Doto** (rounded dot-matrix figures), **Manrope** (UI, Latin + full Cyrillic), and **JetBrains Mono** (tabular timestamps and telemetry). Full localization for **English**, **Russian**, and **Spanish** with an in-app language switcher (`Auto · RU · EN · ES`).
 
 ![Dot-matrix weather icons, advice pictograms, moon phases, solar curve, and atmospheric gauges](hoja.png)
 
@@ -63,7 +63,7 @@ No Gradle required — builds directly with JDK 11+ and Android SDK (`platforms/
 # Subsequent builds -> build/dotWeather.apk
 ./construir.sh
 
-# Run the automated test suite (1,073 checks: OLED palettes, all landscapes, dot-matrix rasterizer, icons, WMO codes)
+# Run the automated test suite (1,089 checks: OLED palettes, all landscapes, dot-matrix rasterizer, icons, RU/EN/ES, WMO codes)
 java -Djava.awt.headless=true -cp build/pc Pruebas
 
 # Render PC preview sheets without an Android emulator
@@ -80,7 +80,7 @@ java -Djava.awt.headless=true -cp build/pc Widgets build/widgets.png
 - **[@IkEr0228](https://github.com/IkEr0228)** — creator and maintainer of the **dotWeather** fork (Nothing OS dark redesign, circular LED Glyph-Matrix renderer, hardware telemetry instruments, Doto/Space typography, icon & widget redesign, automated test suite).
 - **[@Nonit0](https://github.com/Nonit0)** — original author of [Orilla](https://github.com/Nonit0/orilla), the pure-Java weather engine and procedural landscapes this project is forked from.
 - **[@Javi-Quevedo](https://github.com/Javi-Quevedo)** — upstream contributor (weather alerts, place renaming, weather sharing in [Orilla PR #1](https://github.com/Nonit0/orilla/pull/1)).
-- **Visual inspiration & fonts**: [Nothing OS](https://nothing.tech), [glyph-rice](https://github.com/yasakei/glyph-rice) by [@Nebelung-cloud](https://github.com/Nebelung-cloud) / [@yasakei](https://github.com/yasakei), [Doto](https://github.com/oliverlalan/Doto), Space Grotesk, and Space Mono (OFL, see [LICENCIA-FUENTE.txt](LICENCIA-FUENTE.txt)).
+- **Visual inspiration & fonts**: [Nothing OS](https://nothing.tech), [glyph-rice](https://github.com/yasakei/glyph-rice) by [@Nebelung-cloud](https://github.com/Nebelung-cloud) / [@yasakei](https://github.com/yasakei), [Doto](https://github.com/oliverlalan/Doto), [Manrope](https://github.com/sharanda/manrope), and [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) (OFL, see [LICENCIA-FUENTE.txt](LICENCIA-FUENTE.txt)).
 
 ## License
 

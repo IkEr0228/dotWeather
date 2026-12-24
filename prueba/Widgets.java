@@ -11,9 +11,9 @@ public class Widgets {
 
     public static void main(String[] a) throws Exception {
         fDoto = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/doto.ttf"));
-        fSans = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/space_grotesk.otf"));
-        fSansMed = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/space_grotesk_medium.otf"));
-        fMono = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/space_mono.ttf"));
+        fSans = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/manrope.ttf"));
+        fSansMed = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/manrope_medium.ttf"));
+        fMono = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/jetbrains_mono.ttf"));
 
         int pad = 32, gap = 28;
         int wSmall = 360, hSmall = 360;

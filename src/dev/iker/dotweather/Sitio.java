@@ -100,4 +100,15 @@ final class Sitio {
     }
     static void ponWidget(Context c, int widget, int s) { p(c).edit().putInt("w" + widget, s).commit(); }
     static void quitaWidget(Context c, int widget) { p(c).edit().remove("w" + widget).commit(); }
+
+    /** Carga o guarda la preferencia manual de idioma ("", "ru", "en", "es"). */
+    static String cargaIdioma(Context c) {
+        String v = p(c).getString("idioma", "");
+        Idioma.elegido = v;
+        return v;
+    }
+    static void ponIdioma(Context c, String cod) {
+        p(c).edit().putString("idioma", cod).commit();
+        Idioma.elegido = cod;
+    }
 }

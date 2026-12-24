@@ -25,11 +25,11 @@ final class Paraje {
 
     static String nombre(int p) {
         switch (p) {
-            case COSTA: return Idioma.t("Costa", "Coast");
-            case CIUDAD: return Idioma.t("Ciudad", "City");
-            case CAMPO: return Idioma.t("Prado", "Meadow");
-            case DESIERTO: return Idioma.t("Desierto", "Desert");
-            default: return Idioma.t("Lago", "Lake");
+            case COSTA: return Idioma.t("Costa", "Coast", "Побережье");
+            case CIUDAD: return Idioma.t("Ciudad", "City", "Город");
+            case CAMPO: return Idioma.t("Prado", "Meadow", "Луг");
+            case DESIERTO: return Idioma.t("Desierto", "Desert", "Пустыня");
+            default: return Idioma.t("Lago", "Lake", "Озеро");
         }
     }
 

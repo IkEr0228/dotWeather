@@ -2,7 +2,6 @@ package dev.iker.dotweather;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -30,6 +29,7 @@ public class Inicio extends Activity {
     private List<Integer> sitios;
     private int dia = -1, minuto = -1;
     private int techoPx = 0, diaPintado = -9, horaPintada = -9, celdaActiva = -1, solDia = -9, solMin = -9, puntosSig = -1;
+    private int idiomaCreado = -1;
     private boolean visible;
     private int bajando = -1;
     private int pase = -1;
@@ -61,6 +61,8 @@ public class Inicio extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Sitio.cargaIdioma(this);
+        idiomaCreado = Idioma.actual();
         if (b != null) { dia = b.getInt("dia", -1); minuto = b.getInt("minuto", -1); enMas = b.getBoolean("mas"); deWidget = b.getInt("widget"); }
         if (b == null) delWidget(getIntent());
         sitios = Sitio.todos(this);
@@ -68,7 +70,6 @@ public class Inicio extends Activity {
         int an = getResources().getDisplayMetrics().widthPixels, al = getResources().getDisplayMetrics().heightPixels;
         boolean ancho = an > al || an / getResources().getDisplayMetrics().density >= 700;
         int columna = ancho ? an * 9 / 20 : an;
-        // Pitch de celda LED calibrado (~180 celdas de ancho para puntos circulares nítidos)
         Pixel.s = Math.max(4, Math.min(7, Math.round(Math.min(columna, dp(480)) / 180f)));
         getWindow().getDecorView().setSystemUiVisibility(
             View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
@@ -131,6 +132,8 @@ public class Inicio extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        Sitio.cargaIdioma(this);
+        if (Idioma.actual() != idiomaCreado) { recreate(); return; }
         visible = true;
         vuelve = false;
         sitios = Sitio.todos(this);
@@ -162,7 +165,7 @@ public class Inicio extends Activity {
     private void actualiza(long caduca) {
         if (bajando == sitio) return;
         int mio = bajando = sitio;
-        actualizar.setText(Idioma.t("Actualizando…", "Updating…"));
+        actualizar.setText(Idioma.t("Actualizando…", "Updating…", "Обновление…"));
         new Thread(() -> {
             boolean bien = Widget.refresca(getApplicationContext(), Collections.singleton(mio), true, caduca);
             Tiempo.Datos n = Tiempo.datos(this, mio);
@@ -170,9 +173,9 @@ public class Inicio extends Activity {
                 if (bajando == mio) bajando = -1;
                 if (sitio != mio) return;
                 o = n; diaPintado = -9;
-                actualizar.setText(Idioma.t("Actualizar", "Update"));
+                actualizar.setText(Idioma.t("Actualizar", "Update", "Обновить"));
                 pinta();
-                if (!bien && !enMas) estado.setText(Idioma.t("No se pudieron descargar los datos", "Could not download weather data"));
+                if (!bien && !enMas) estado.setText(Idioma.t("No se pudieron descargar los datos", "Could not download weather data", "Не удалось загрузить данные"));
             });
         }).start();
     }
@@ -190,14 +193,14 @@ public class Inicio extends Activity {
         enMas = va == Paisaje.MAS;
         if (enMas) {
             pinta();
-            paisaje.announceForAccessibility(Idioma.t("Añadir un sitio", "Add a place"));
+            paisaje.announceForAccessibility(Idioma.t("Añadir un sitio", "Add a place", "Добавить место"));
             return;
         }
         sitio = va;
         Sitio.mira(this, sitio);
         o = Tiempo.datos(this, sitio);
         pinta();
-        actualizar.setText(Idioma.t("Actualizar", "Update"));
+        actualizar.setText(Idioma.t("Actualizar", "Update", "Обновить"));
         paisaje.announceForAccessibility(Tiempo.lugar(this, sitio));
         actualiza(10 * Tiempo.MINUTO);
     }
@@ -215,14 +218,14 @@ public class Inicio extends Activity {
 
         View ciudad = new View(this);
         zonaCiudad = ciudad;
-        ciudad.setContentDescription(Idioma.t("Tus sitios", "Your places"));
+        ciudad.setContentDescription(Idioma.t("Tus sitios", "Your places", "Твои места"));
         ciudad.setAccessibilityDelegate(Pixel.COMO_BOTON);
         ciudad.setOnClickListener(v -> ciudad());
         f.addView(ciudad, new FrameLayout.LayoutParams(Math.max(dp(180), 95 * Pixel.s), Math.max(dp(56), 34 * Pixel.s)));
 
         mandos = new LinearLayout(this);
         mandos.setGravity(Gravity.CENTER_VERTICAL);
-        ahoraBoton = Pixel.sansMed(this, Idioma.t("Ahora", "Now"), 13, Tema.INK);
+        ahoraBoton = Pixel.sansMed(this, Idioma.t("Ahora", "Now", "Сейчас"), 13, Tema.INK);
         ahoraBoton.setGravity(Gravity.CENTER);
         ahoraBoton.setMinHeight(dp(36));
         ahoraBoton.setPadding(dp(16), dp(8), dp(16), dp(8));
@@ -237,7 +240,7 @@ public class Inicio extends Activity {
 
         playBox = new FrameLayout(this);
         playBox.setBackground(Tema.Caja.btnCircle(this, false));
-        playBox.setContentDescription(Idioma.t("Pasar el día entero", "Play the whole day"));
+        playBox.setContentDescription(Idioma.t("Pasar el día entero", "Play the whole day", "Показать весь день"));
         playBox.setAccessibilityDelegate(Pixel.COMO_BOTON);
         playBox.setOnClickListener(v -> {
             if (pase >= 0) { para(); pinta(); return; }
@@ -266,18 +269,26 @@ public class Inicio extends Activity {
     }
 
     private void montaContenido() {
-        vacio = Pixel.sans(this, Idioma.t("Sin datos todavía. El tiempo aparecerá aquí en cuanto haya conexión.", "No data yet. The weather will appear here once you are online."), 14, Tema.SECONDARY);
+        vacio = Pixel.sans(this, Idioma.t(
+            "Sin datos todavía. El tiempo aparecerá aquí en cuanto haya conexión.",
+            "No data yet. The weather will appear here once you are online.",
+            "Данных пока нет. Прогноз появится сразу при подключении к сети."
+        ), 14, Tema.SECONDARY);
         contenido.addView(vacio, mide(12));
 
         mas = new LinearLayout(this);
         mas.setOrientation(LinearLayout.VERTICAL);
-        TextView mt = Pixel.sans(this, Idioma.t("Busca una ciudad o un pueblo para añadir su paisaje", "Search for a city or town to add its landscape"), 14, Tema.SECONDARY);
+        TextView mt = Pixel.sans(this, Idioma.t(
+            "Busca una ciudad o un pueblo para añadir su paisaje",
+            "Search for a city or town to add its landscape",
+            "Найди город или посёлок, чтобы добавить его пейзаж"
+        ), 14, Tema.SECONDARY);
         mas.addView(mt);
-        mas.addView(Pixel.boton(this, Idioma.t("Buscar un sitio", "Find a place"), true, v -> anade()), mide(16));
+        mas.addView(Pixel.boton(this, Idioma.t("Buscar un sitio", "Find a place", "Найти место"), true, v -> anade()), mide(16));
         mas.addView(new Pixel.Dibu(this, w -> Dibujo.huecos(w == 0 ? 60 : w)), mide(24));
         contenido.addView(mas, mide(8));
 
-        // Tarjeta de aviso (solo visible cuando hay alerta meteorológica o aire malo)
+        // Tarjeta de aviso
         aviso = tarjeta(LinearLayout.HORIZONTAL);
         aviso.setGravity(Gravity.CENTER_VERTICAL);
         aviso.addView(new Tema.LiveDot(this, 8, Tema.RED));
@@ -291,7 +302,7 @@ public class Inicio extends Activity {
         aviso.addView(avisoT, ap);
         contenido.addView(aviso, mide(8));
 
-        // Encabezado del día + rango en monospace
+        // Encabezado del día + rango
         tituloDiaFila = new LinearLayout(this);
         tituloDiaFila.setGravity(Gravity.CENTER_VERTICAL);
         tituloDia = seccion("");
@@ -338,7 +349,7 @@ public class Inicio extends Activity {
             celdas.add(c);
         }
 
-        // Tarjeta de consejo con icono instrumental dot-matrix (sin gato)
+        // Tarjeta de consejo
         LinearLayout g = tarjeta(LinearLayout.HORIZONTAL);
         g.setGravity(Gravity.CENTER_VERTICAL);
         FrameLayout iconBox = new FrameLayout(this);
@@ -358,8 +369,8 @@ public class Inicio extends Activity {
         g.addView(gt, gp);
         contenido.addView(g, mide(16));
 
-        // La semana agrupada en una única tarjeta contenedora con radios anidados (20dp / 12dp)
-        TextView ts = seccion(Idioma.t("La semana", "The week"));
+        // Semana
+        TextView ts = seccion(Idioma.t("La semana", "The week", "Неделя"));
         contenido.addView(ts, mide(24));
         semana = new LinearLayout(this);
         semana.setOrientation(LinearLayout.VERTICAL);
@@ -368,7 +379,7 @@ public class Inicio extends Activity {
         contenido.addView(semana, mide(12));
 
         // Sol y luna
-        TextView tc = seccion(Idioma.t("Sol y luna", "Sun and moon"));
+        TextView tc = seccion(Idioma.t("Sol y luna", "Sun and moon", "Солнце и луна"));
         contenido.addView(tc, mide(24));
         LinearLayout cielo = tarjeta(LinearLayout.VERTICAL);
         solD = new Pixel.Dibu(this, w -> new Cuadro(Math.max(24, w), 34), Math.max(3, dp(2)));
@@ -405,8 +416,8 @@ public class Inicio extends Activity {
         cielo.addView(lu, mide(16));
         contenido.addView(cielo, mide(12));
 
-        // El aire a esa hora (rejilla 2×3 estilo panel de telemetría de glyph-rice)
-        TextView tm = seccion(Idioma.t("El aire a esa hora", "Air and conditions"));
+        // Telemetría 2×3
+        TextView tm = seccion(Idioma.t("El aire a esa hora", "Air and conditions", "Воздух и условия"));
         contenido.addView(tm, mide(24));
         LinearLayout medidas = new LinearLayout(this);
         medidas.setOrientation(LinearLayout.VERTICAL);
@@ -449,20 +460,20 @@ public class Inicio extends Activity {
         contenido.addView(estado, mide(24));
 
         LinearLayout pie = new LinearLayout(this);
-        actualizar = Pixel.boton(this, Idioma.t("Actualizar", "Update"), false, v -> actualiza(0));
+        actualizar = Pixel.boton(this, Idioma.t("Actualizar", "Update", "Обновить"), false, v -> actualiza(0));
         actualizar.setSingleLine(true);
         pie.addView(actualizar, new LinearLayout.LayoutParams(0, -1, 1));
         LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(0, -1, 1);
         q.leftMargin = dp(8);
-        TextView btnAjustes = Pixel.boton(this, Idioma.t("Sitios y ajustes", "Settings"), true, v -> ciudad());
+        TextView btnAjustes = Pixel.boton(this, Idioma.t("Ajustes", "Settings", "Настройки"), true, v -> ciudad());
         btnAjustes.setSingleLine(true);
         pie.addView(btnAjustes, q);
         contenido.addView(pie, mide(12));
 
-        comparte = Pixel.boton(this, Idioma.t("Compartir el tiempo", "Share weather"), false, v -> comparte());
+        comparte = Pixel.boton(this, Idioma.t("Compartir el tiempo", "Share weather", "Поделиться прогнозом"), false, v -> comparte());
         contenido.addView(comparte, mide(8));
 
-        TextView cred = Pixel.mono(this, Idioma.t("Open-Meteo (CC BY 4.0) · CAMS", "Open-Meteo (CC BY 4.0) · CAMS"), 11, Tema.MUTED);
+        TextView cred = Pixel.mono(this, "Open-Meteo (CC BY 4.0) · CAMS", 11, Tema.MUTED);
         cred.setGravity(Gravity.CENTER_VERTICAL);
         cred.setMinHeight(dp(44));
         cred.setOnClickListener(v -> {
@@ -515,7 +526,7 @@ public class Inicio extends Activity {
             diaPintado = d; horaPintada = h;
             Calendar c = Calendar.getInstance();
             c.setTimeInMillis(o.bajado);
-            estado.setText(Idioma.t("Actualizado ", "Updated ") + Tiempo.reloj(o.bajado, c.getTimeZone())
+            estado.setText(Idioma.t("Actualizado ", "Updated ", "Обновлено ") + Tiempo.reloj(o.bajado, c.getTimeZone())
                 + (ahora - o.bajado > 20 * Tiempo.HORA ? " · " + Tiempo.fecha(o.bajado, c.getTimeZone(), true) : ""));
         } else {
             estado.setText(f.texto);
@@ -537,7 +548,8 @@ public class Inicio extends Activity {
             ((TextView) c.getChildAt(2)).setText(grados(o.v("temperature_2m", i)));
             ((TextView) c.getChildAt(3)).setText(p >= 5 ? Math.round(p) + "%" : " ");
             c.getChildAt(3).setVisibility(moja ? View.VISIBLE : View.GONE);
-            c.setContentDescription(Tiempo.hora(h) + ", " + Tiempo.nombre(cod, noche) + ", " + grados(o.v("temperature_2m", i)) + (p >= 5 ? Idioma.t(", lluvia ", ", rain ") + Math.round(p) + "%" : ""));
+            c.setContentDescription(Tiempo.hora(h) + ", " + Tiempo.nombre(cod, noche) + ", " + grados(o.v("temperature_2m", i))
+                + (p >= 5 ? Idioma.t(", lluvia ", ", rain ", ", осадки ") + Math.round(p) + "%" : ""));
         }
     }
 
@@ -586,7 +598,9 @@ public class Inicio extends Activity {
             l.addView(new Pixel.Dibu(this, w -> Dibujo.tramo(Math.max(12, w), x, y, -1), Math.max(3, dp(2))), tp);
 
             l.addView(tb, new LinearLayout.LayoutParams(dp(32), -2));
-            l.setContentDescription(nombreDia(i, hoy, true) + ", " + Tiempo.nombre(cod, false) + Idioma.t(", de ", ", ") + grados(a) + Idioma.t(" a ", " to ") + grados(b) + (p >= 5 ? Idioma.t(", lluvia ", ", rain ") + Math.round(p) + "%" : ""));
+            l.setContentDescription(nombreDia(i, hoy, true) + ", " + Tiempo.nombre(cod, false)
+                + Idioma.t(", de ", ", ", ", от ") + grados(a) + Idioma.t(" a ", " to ", " до ") + grados(b)
+                + (p >= 5 ? Idioma.t(", lluvia ", ", rain ", ", осадки ") + Math.round(p) + "%" : ""));
             l.setSelected(elegido);
             l.setAccessibilityDelegate(Pixel.COMO_BOTON);
             l.setOnClickListener(v -> {
@@ -635,11 +649,11 @@ public class Inicio extends Activity {
         long sale = o.sale(d), pone = o.pone(d), luz = (pone - sale) / Tiempo.MINUTO;
         if (pone > sale) {
             solIzq.setText("↑ " + Tiempo.reloj(sale, o.zona));
-            solCentro.setText(luz / 60 + "h " + luz % 60 + "m");
+            solCentro.setText(luz / 60 + Idioma.t("h ", "h ", "ч ") + luz % 60 + Idioma.t("m", "m", "м"));
             solDer.setText("↓ " + Tiempo.reloj(pone, o.zona));
         } else {
             solIzq.setText("--:--");
-            solCentro.setText(Idioma.t("Sin orto/ocaso", "No sunrise/set"));
+            solCentro.setText(Idioma.t("Sin orto/ocaso", "No sunrise/set", "Без восхода/заката"));
             solDer.setText("--:--");
         }
 
@@ -650,7 +664,7 @@ public class Inicio extends Activity {
         String s1 = l[0] == 0 ? "" : "↑ " + redondo(l[0]);
         String s2 = l[1] == 0 ? "" : "↓ " + redondo(l[1]);
         String hLuna = s1.isEmpty() ? s2 : s2.isEmpty() ? s1 : (l[1] < l[0] ? s2 + "  ·  " + s1 : s1 + "  ·  " + s2);
-        lunaHoras.setText(hLuna.isEmpty() ? Idioma.t("Bajo el horizonte", "Below horizon") : hLuna);
+        lunaHoras.setText(hLuna.isEmpty() ? Idioma.t("Bajo el horizonte", "Below horizon", "Ниже горизонта") : hLuna);
 
         int i = o.pos(d, h);
         double uv = o.v("uv_index", i), hum = o.v("relative_humidity_2m", i), roc = o.v("dew_point_2m", i),
@@ -661,40 +675,53 @@ public class Inicio extends Activity {
         boolean mi = Tiempo.enMillas(this);
         long vNum = Math.round(mi ? vi * .621371 : vi);
         String windSub = (Double.isNaN(di) ? "" : rumbo(di))
-            + (!Double.isNaN(ra) ? (Double.isNaN(di) ? "" : " · ") + Idioma.t("rachas ", "gusts ") + Tiempo.racha(ra) : "");
-        medida(0, vi, Idioma.t("Viento", "Wind"), Long.toString(vNum), mi ? "mph" : "km/h",
-            windSub.isEmpty() ? Idioma.t("Viento constante", "Steady wind") : windSub,
+            + (!Double.isNaN(ra) ? (Double.isNaN(di) ? "" : " · ") + Idioma.t("rachas ", "gusts ", "порывы ") + Tiempo.racha(ra) : "");
+        medida(0, vi, Idioma.t("Viento", "Wind", "Ветер"), Long.toString(vNum),
+            mi ? Idioma.t("mph", "mph", "миль/ч") : Idioma.t("km/h", "km/h", "км/ч"),
+            windSub.isEmpty() ? Idioma.t("Viento constante", "Steady wind", "Ровный ветер") : windSub,
             w -> Dibujo.brujula(Double.isNaN(di) ? 0f : (float) di + 180));
 
-        medida(1, hum, Idioma.t("Humedad", "Humidity"), Math.round(hum) + "%", "",
-            Idioma.t("Rocío ", "Dew point ") + grados(roc),
+        medida(1, hum, Idioma.t("Humedad", "Humidity", "Влажность"), Math.round(hum) + "%", "",
+            Idioma.t("Rocío ", "Dew point ", "Точка росы ") + grados(roc),
             w -> Dibujo.humedad((float) hum / 100));
 
         int u = Double.isNaN(uv) ? 0 : (int) Math.round(uv);
-        String uvTxt = u < 3 ? Idioma.t("Bajo · sin crema", "Low · no sunscreen")
-            : u < 6 ? Idioma.t("Moderado · usa crema", "Moderate · wear sunscreen")
-            : u < 8 ? Idioma.t("Alto · usa crema", "High · wear sunscreen")
-            : u < 11 ? Idioma.t("Muy alto · evita sol", "Very high · avoid sun")
-            : Idioma.t("Extremo · evita sol", "Extreme · avoid sun");
-        medida(2, uv, "UV", Integer.toString(u), "/ 11", uvTxt, w -> Dibujo.escalera(11, u, 8));
+        String uvTxt = u < 3 ? Idioma.t("Bajo · sin crema", "Low · no sunscreen", "Низкий · без крема")
+            : u < 6 ? Idioma.t("Moderado · usa crema", "Moderate · wear sunscreen", "Умеренный · крем")
+            : u < 8 ? Idioma.t("Alto · usa crema", "High · wear sunscreen", "Высокий · крем")
+            : u < 11 ? Idioma.t("Muy alto · evita sol", "Very high · avoid sun", "Очень высокий · в тень")
+            : Idioma.t("Extremo · evita sol", "Extreme · avoid sun", "Экстремальный · в тень");
+        medida(2, uv, Idioma.t("UV", "UV", "УФ"), Integer.toString(u), "/ 11", uvTxt, w -> Dibujo.escalera(11, u, 8));
 
         int na = Double.isNaN(aqi) ? 0 : aqi <= 20 ? 1 : aqi <= 40 ? 2 : aqi <= 60 ? 3 : aqi <= 80 ? 4 : aqi <= 100 ? 5 : 6;
-        String[] nombres = {"", Idioma.t("Bueno", "Good"), Idioma.t("Aceptable", "Fair"), Idioma.t("Moderado", "Moderate"), Idioma.t("Malo", "Poor"), Idioma.t("Muy malo", "Very poor"), Idioma.t("Pésimo", "Severe")};
+        String[] nombres = {
+            "",
+            Idioma.t("Bueno", "Good", "Хороший"),
+            Idioma.t("Aceptable", "Fair", "Норма"),
+            Idioma.t("Moderado", "Moderate", "Средний"),
+            Idioma.t("Malo", "Poor", "Плохой"),
+            Idioma.t("Muy malo", "Very poor", "Очень плохой"),
+            Idioma.t("Pésimo", "Severe", "Опасный")
+        };
         String pmTxt = "PM2.5 " + (Double.isNaN(p25) ? "–" : Math.round(p25)) + " · PM10 " + (Double.isNaN(p10) ? "–" : Math.round(p10));
-        medida(3, aqi, Idioma.t("Aire", "Air"), Long.toString(Math.round(aqi)), nombres[na],
+        medida(3, aqi, Idioma.t("Aire", "Air", "Воздух"), Long.toString(Math.round(aqi)), nombres[na],
             pmTxt, w -> Dibujo.escalera(6, na, 4));
 
         double dif = pr - pa;
-        medida(4, pr, Idioma.t("Presión", "Pressure"), Long.toString(Math.round(pr)), "hPa",
-            Double.isNaN(dif) || Math.abs(dif) < 1 ? Idioma.t("Estable", "Steady") : dif > 0 ? Idioma.t("Subiendo", "Rising") : Idioma.t("Bajando", "Falling"),
+        medida(4, pr, Idioma.t("Presión", "Pressure", "Давление"), Long.toString(Math.round(pr)), Idioma.t("hPa", "hPa", "гПа"),
+            Double.isNaN(dif) || Math.abs(dif) < 1 ? Idioma.t("Estable", "Steady", "Стабильное")
+                : dif > 0 ? Idioma.t("Subiendo", "Rising", "Растёт") : Idioma.t("Bajando", "Falling", "Падает"),
             w -> Dibujo.barometro((float) (pr - 980) / 65));
 
         double dist = mi ? km * .621371 : km;
         String distVal, distUnit;
-        if (!mi && km < 1.0) { distVal = Long.toString(Math.max(0, Math.round(km * 1000))); distUnit = "m"; }
-        else { distVal = dist >= 10 ? Long.toString(Math.round(dist)) : String.format(java.util.Locale.US, "%.1f", dist); distUnit = mi ? "mi" : "km"; }
-        medida(5, km, Idioma.t("Visibilidad", "Visibility"), distVal, distUnit,
-            km >= 20 ? Idioma.t("Horizonte limpio", "Clear horizon") : km >= 8 ? Idioma.t("Algo de bruma", "Light haze") : km >= 2 ? Idioma.t("Visibilidad reducida", "Poor visibility") : Idioma.t("Niebla cerrada", "Dense fog"),
+        if (!mi && km < 1.0) { distVal = Long.toString(Math.max(0, Math.round(km * 1000))); distUnit = Idioma.t("m", "m", "м"); }
+        else { distVal = dist >= 10 ? Long.toString(Math.round(dist)) : String.format(java.util.Locale.US, "%.1f", dist); distUnit = mi ? Idioma.t("mi", "mi", "миль") : Idioma.t("km", "km", "км"); }
+        medida(5, km, Idioma.t("Visibilidad", "Visibility", "Видимость"), distVal, distUnit,
+            km >= 20 ? Idioma.t("Horizonte limpio", "Clear horizon", "Чистый горизонт")
+                : km >= 8 ? Idioma.t("Algo de bruma", "Light haze", "Лёгкая дымка")
+                : km >= 2 ? Idioma.t("Visibilidad reducida", "Poor visibility", "Слабая видимость")
+                : Idioma.t("Niebla cerrada", "Dense fog", "Густой туман"),
             w -> Dibujo.sierras(km));
     }
 
@@ -703,7 +730,7 @@ public class Inicio extends Activity {
         medLabel[i].setText(label);
         medVal[i].setText(hay ? val : "--");
         medUnit[i].setText(hay ? unit : "");
-        medSub[i].setText(hay ? sub : Idioma.t("Sin datos", "No data"));
+        medSub[i].setText(hay ? sub : Idioma.t("Sin datos", "No data", "Нет данных"));
         med[i].setVisibility(hay ? View.VISIBLE : View.INVISIBLE);
         if (hay) med[i].pon(f);
     }
@@ -712,11 +739,15 @@ public class Inicio extends Activity {
     private static String grados(double g) { return Double.isNaN(g) ? "–" : Tiempo.grados(g) + "°"; }
     private String redondo(long ms) { return Tiempo.reloj((ms + 150_000) / 300_000 * 300_000, o.zona); }
     private static String rumbo(double g) {
-        return new String[]{Idioma.t("N", "N"), Idioma.t("NE", "NE"), Idioma.t("E", "E"), Idioma.t("SE", "SE"),
-            Idioma.t("S", "S"), Idioma.t("SO", "SW"), Idioma.t("O", "W"), Idioma.t("NO", "NW")}[(int) Math.floorMod(Math.round(g / 45), 8L)];
+        return new String[]{
+            Idioma.t("N", "N", "С"), Idioma.t("NE", "NE", "СВ"), Idioma.t("E", "E", "В"), Idioma.t("SE", "SE", "ЮВ"),
+            Idioma.t("S", "S", "Ю"), Idioma.t("SO", "SW", "ЮЗ"), Idioma.t("O", "W", "З"), Idioma.t("NO", "NW", "СЗ")
+        }[(int) Math.floorMod(Math.round(g / 45), 8L)];
     }
     private String nombreDia(int d, int hoy, boolean largo) {
-        String s = d == hoy ? Idioma.t("Hoy", "Today") : d == hoy - 1 ? Idioma.t("Ayer", "Yesterday") : d == hoy + 1 ? Idioma.t("Mañana", "Tomorrow") : null;
+        String s = d == hoy ? Idioma.t("Hoy", "Today", "Сегодня")
+            : d == hoy - 1 ? Idioma.t("Ayer", "Yesterday", "Вчера")
+            : d == hoy + 1 ? Idioma.t("Mañana", "Tomorrow", "Завтра") : null;
         if (s != null && !largo) return s;
         String f = Tiempo.fecha(o.inicio(d) + 6 * Tiempo.HORA, o.zona, largo);
         return s != null ? s + ", " + f : f.substring(0, 1).toUpperCase() + f.substring(1);
@@ -729,11 +760,12 @@ public class Inicio extends Activity {
         Tiempo.Foto f = Tiempo.foto(this, sitio, o, d, minuto, ahora);
         double p = o.dv("precipitation_probability_max", d);
         String t = f.lugar + ", " + f.reloj + ": " + f.estado.grados + (Tiempo.enFahrenheit(this) ? " °F · " : " °C · ") + f.texto
-            + "\n" + Idioma.t("Mín ", "Low ") + grados(o.dv("temperature_2m_min", d)) + Idioma.t(" · Máx ", " · High ") + grados(o.dv("temperature_2m_max", d))
-            + (Double.isNaN(p) ? "" : Idioma.t(" · Lluvia ", " · Rain ") + Math.round(p) + "%")
+            + "\n" + Idioma.t("Mín ", "Low ", "Мин ") + grados(o.dv("temperature_2m_min", d))
+            + Idioma.t(" · Máx ", " · High ", " · Макс ") + grados(o.dv("temperature_2m_max", d))
+            + (Double.isNaN(p) ? "" : Idioma.t(" · Lluvia ", " · Rain ", " · Осадки ") + Math.round(p) + "%")
             + "\n" + consejo.titulo;
         try { startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), null)); }
-        catch (android.content.ActivityNotFoundException e) { /* sin app para compartir */ }
+        catch (android.content.ActivityNotFoundException e) { }
     }
 
     // ---------- piezas ----------

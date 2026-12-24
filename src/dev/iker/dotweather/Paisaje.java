@@ -160,7 +160,7 @@ final class Paisaje extends View {
     void pon(Tiempo.Foto f, int techoPx) { pon(f, techoPx, false); }
     void pon(Tiempo.Foto f, int techoPx, boolean rapido) {
         foto = f; techo = (techoPx + Pixel.s - 1) / Pixel.s;
-        setContentDescription((f.estado.hayDatos ? f.reloj + ", " + f.estado.grados + Idioma.t(" grados, ", " degrees, ") : "") + f.texto);
+        setContentDescription((f.estado.hayDatos ? f.reloj + ", " + f.estado.grados + Idioma.t(" grados, ", " degrees, ", "°, ") : "") + f.texto);
         encarga(rapido || (arrastra && enBarras));
     }
     @Override protected void onSizeChanged(int a, int b, int c, int d) {

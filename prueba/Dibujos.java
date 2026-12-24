@@ -8,9 +8,9 @@ import javax.imageio.ImageIO;
 public class Dibujos {
     public static void main(String[] a) throws Exception {
         Font fDoto = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/doto.ttf"));
-        Font fSans = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/space_grotesk.otf"));
-        Font fSansMed = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/space_grotesk_medium.otf"));
-        Font fMono = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/space_mono.ttf"));
+        Font fSans = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/manrope.ttf"));
+        Font fSansMed = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/manrope_medium.ttf"));
+        Font fMono = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/jetbrains_mono.ttf"));
 
         Escena.Estado e = new Escena.Estado();
         e.cielo = Escena.DESPEJADO; e.momento = Escena.NOCHE; e.hora = 20; e.ahora = 20; e.recorrido = .24f; e.grados = 14; e.fase = .35f;

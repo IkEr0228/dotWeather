@@ -9,7 +9,7 @@ import javax.imageio.ImageIO;
 public class Vista {
     public static void main(String[] a) throws Exception {
         Font fDoto = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/doto.ttf"));
-        Font fMono = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/space_mono.ttf"));
+        Font fMono = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/jetbrains_mono.ttf"));
         int[][] c = {{0,1,8},{0,2,10},{1,3,13},{0,4,18},{0,0,22},{4,3,15},{2,3,12},{3,2,9},{5,3,11},{6,0,3},{1,0,4},{0,3,14}};
         float[] r = {.05f,.25f,.42f,.88f,.28f,.55f,.48f,.20f,.38f,.50f,.55f,.45f};
         int[] gVal = {7,15,17,12,8,14,10,3,-2,9,-11,26};

@@ -43,10 +43,10 @@ import java.util.concurrent.Executors;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Sitios, paisaje, widget y unidades en estilo Nothing OS Dark. */
+/** Sitios, paisaje, widget, unidades e idioma en estilo Nothing OS Dark. */
 public class Ajustes extends Activity {
     private EditText busca;
-    private LinearLayout lista, cuadros, paisajes, botones, unidades, distancias, reloj;
+    private LinearLayout lista, cuadros, paisajes, botones, unidades, distancias, reloj, idiomaFila;
     private int tamano = 2;
     private TextView titulo, otro, paisajeT, paisajeD, widgetT;
     private final Map<ImageView, Bitmap[]> vistas = new LinkedHashMap<>();
@@ -68,6 +68,7 @@ public class Ajustes extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Sitio.cargaIdioma(this);
         widgetId = getIntent().getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0);
         if (widgetId != 0 && !Widget.existe(this, widgetId)) widgetId = 0;
         if (widgetId != 0) setResult(RESULT_OK, new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId));
@@ -89,7 +90,9 @@ public class Ajustes extends Activity {
             return in;
         });
 
-        titulo = Pixel.sansMed(this, widgetId == 0 ? Idioma.t("Tus sitios", "Your places") : Idioma.t("Elige un sitio para el widget", "Choose a place for this widget"), 24, Tema.FG);
+        titulo = Pixel.sansMed(this, widgetId == 0
+            ? Idioma.t("Tus sitios", "Your places", "Твои места")
+            : Idioma.t("Elige un sitio para el widget", "Choose a place for this widget", "Выбери место для виджета"), 24, Tema.FG);
         l.addView(titulo, medida(8));
         cuadros = new LinearLayout(this);
         cuadros.setOrientation(LinearLayout.VERTICAL);
@@ -99,16 +102,16 @@ public class Ajustes extends Activity {
         l.addView(otro, medida(24));
         busca = campo();
         busca.setFilters(new InputFilter[]{new InputFilter.LengthFilter(100)});
-        busca.setHint(Idioma.t("Ciudad o pueblo", "City or town"));
+        busca.setHint(Idioma.t("Ciudad o pueblo", "City or town", "Город или посёлок"));
         busca.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         busca.setOnEditorActionListener((v, a, e) -> { buscar(); return true; });
         l.addView(busca, medida(12));
 
         LinearLayout fila = new LinearLayout(this);
-        fila.addView(Pixel.boton(this, Idioma.t("Buscar", "Search"), true, v -> buscar()), new LinearLayout.LayoutParams(0, -2, 1));
+        fila.addView(Pixel.boton(this, Idioma.t("Buscar", "Search", "Найти"), true, v -> buscar()), new LinearLayout.LayoutParams(0, -2, 1));
         LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(0, -2, 1);
         q.leftMargin = dp(8);
-        fila.addView(Pixel.boton(this, Idioma.t("Mi ubicación", "Use location"), false, v -> ubicar()), q);
+        fila.addView(Pixel.boton(this, Idioma.t("Mi ubicación", "Use location", "Геолокация"), false, v -> ubicar()), q);
         l.addView(fila, medida(8));
 
         aviso = Pixel.sans(this, "", 13, Tema.SECONDARY);
@@ -129,14 +132,14 @@ public class Ajustes extends Activity {
             paisajes.setOrientation(LinearLayout.VERTICAL);
             l.addView(paisajes, medida(12));
 
-            l.addView(Pixel.sansMed(this, Idioma.t("Widget", "Widget"), 16, Tema.FG), medida(24));
+            l.addView(Pixel.sansMed(this, Idioma.t("Widget", "Widget", "Виджет"), 16, Tema.FG), medida(24));
             widgetT = Pixel.sans(this, "", 13, Tema.SECONDARY);
             l.addView(widgetT, medida(4));
             botones = new LinearLayout(this);
             botones.setOrientation(LinearLayout.VERTICAL);
             l.addView(botones, medida(12));
 
-            l.addView(Pixel.sansMed(this, Idioma.t("Unidades", "Units"), 16, Tema.FG), medida(24));
+            l.addView(Pixel.sansMed(this, Idioma.t("Unidades", "Units", "Единицы"), 16, Tema.FG), medida(24));
             unidades = pistaSegmentada();
             l.addView(unidades, medida(12));
             distancias = pistaSegmentada();
@@ -144,10 +147,15 @@ public class Ajustes extends Activity {
             reloj = pistaSegmentada();
             l.addView(reloj, medida(8));
             montaUnidades();
+
+            l.addView(Pixel.sansMed(this, Idioma.t("Idioma", "Language", "Язык"), 16, Tema.FG), medida(24));
+            idiomaFila = pistaSegmentada();
+            l.addView(idiomaFila, medida(12));
+            montaIdioma();
         }
 
         if (getIntent().getBooleanExtra("buscar", false)) {
-            titulo.setText(Idioma.t("Añadir un sitio", "Add a place"));
+            titulo.setText(Idioma.t("Añadir un sitio", "Add a place", "Добавить место"));
             for (int i = 0; i < l.getChildCount(); i++) {
                 View v = l.getChildAt(i);
                 if (v != titulo && v != busca && v != fila && v != aviso && v != lista) v.setVisibility(View.GONE);
@@ -186,7 +194,6 @@ public class Ajustes extends Activity {
             v.setOnClickListener(x -> toca(sitio));
             f.addView(v, new FrameLayout.LayoutParams(-1, al));
 
-            // Borde sutil encima de la imagen
             View borde = new View(this);
             borde.setBackground(new Tema.Caja(this, 0, 0, Tema.LINE, 0, Tema.R_TILE, false));
             borde.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -194,8 +201,8 @@ public class Ajustes extends Activity {
 
             if (widgetId == 0) {
                 LinearLayout b = new LinearLayout(this);
-                if (sitios.size() > 1) chico(b, Idioma.t("Quitar", "Remove"), sitio, () -> quita(sitio));
-                chico(b, Idioma.t("Renombrar", "Rename"), sitio, () -> renombra(sitio));
+                if (sitios.size() > 1) chico(b, Idioma.t("Quitar", "Remove", "Убрать"), sitio, () -> quita(sitio));
+                chico(b, Idioma.t("Renombrar", "Rename", "Переименовать"), sitio, () -> renombra(sitio));
                 FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
                 p.leftMargin = p.bottomMargin = dp(12);
                 f.addView(b, p);
@@ -205,20 +212,25 @@ public class Ajustes extends Activity {
             dibuja(v, sitio, an, al);
         }
         boolean caben = sitios.size() < Sitio.TOPE;
-        otro.setText(caben ? Idioma.t("Añadir otro sitio", "Add another place")
-            : Idioma.t("Límite de ", "Limit of ") + Sitio.TOPE + Idioma.t(" sitios alcanzado", " places reached"));
+        otro.setText(caben
+            ? Idioma.t("Añadir otro sitio", "Add another place", "Добавить место")
+            : Idioma.t("Límite de ", "Limit of ", "Достигнут лимит: ") + Sitio.TOPE + Idioma.t(" sitios alcanzado", " places reached", " мест"));
         for (View v : paraBuscar) v.setVisibility(caben ? View.VISIBLE : View.GONE);
         if (botones == null) return;
-        widgetT.setText(Idioma.t("Toca el paisaje para abrir la app, una barra para ver esa hora y el triángulo para recorrer el día", "Tap the landscape to open the app, a bar for that hour and play to scrub the day"));
+        widgetT.setText(Idioma.t(
+            "Toca el paisaje para abrir la app, una barra para ver esa hora y el triángulo para recorrer el día",
+            "Tap the landscape to open the app, a bar for that hour and play to scrub the day",
+            "Нажми на пейзаж для приложения, на столбик для часа и Play для прокрутки дня"
+        ));
         montaBotones(sitios);
         montaPaisajes(sitios.size() > 1);
     }
 
     private void montaPaisajes(boolean varios) {
         int sitio = Sitio.visto(this), suyo = Tiempo.automatico(this, sitio), mano = Tiempo.aMano(this, sitio);
-        paisajeT.setText(Idioma.t("Paisaje de ", "Landscape for ") + Tiempo.lugar(this, sitio));
-        paisajeD.setText(Idioma.t("En automático: ", "Automatic: ") + Paraje.nombre(suyo).toLowerCase(Locale.ROOT)
-            + (varios ? Idioma.t(" · Abre otro sitio en la app para cambiar el suyo", " · Open another place in the app to change its landscape") : ""));
+        paisajeT.setText(Idioma.t("Paisaje de ", "Landscape for ", "Пейзаж · ") + Tiempo.lugar(this, sitio));
+        paisajeD.setText(Idioma.t("En automático: ", "Automatic: ", "Автоматически: ") + Paraje.nombre(suyo).toLowerCase(Locale.ROOT)
+            + (varios ? Idioma.t(" · Abre otro sitio en la app para cambiar el suyo", " · Open another place in the app to change its landscape", " · Открой другое место в приложении, чтобы сменить его пейзаж") : ""));
         paisajes.removeAllViews();
         int an = (getResources().getDisplayMetrics().widthPixels - dp(48)) / 3;
         int al = an * 5 / 9;
@@ -242,9 +254,9 @@ public class Ajustes extends Activity {
             imgWrap.addView(v, new FrameLayout.LayoutParams(-1, al));
             celda.addView(imgWrap, new LinearLayout.LayoutParams(-1, al));
 
-            TextView nom = Pixel.sansMed(this, i < 0 ? "Auto" : Paraje.nombre(i), 12, elegida ? Tema.FG : Tema.SECONDARY);
+            TextView nom = Pixel.sansMed(this, i < 0 ? Idioma.t("Auto", "Auto", "Авто") : Paraje.nombre(i), 12, elegida ? Tema.FG : Tema.SECONDARY);
             nom.setGravity(Gravity.CENTER);
-            nom.setContentDescription(i < 0 ? Idioma.t("Automático", "Automatic") : Paraje.nombre(i));
+            nom.setContentDescription(i < 0 ? Idioma.t("Automático", "Automatic", "Автоматически") : Paraje.nombre(i));
             celda.addView(nom, medida(8));
 
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1);
@@ -281,11 +293,13 @@ public class Ajustes extends Activity {
         String[] n = {"2×2", "4×2", "4×4"};
         for (int i = 0; i < n.length; i++) {
             int cual = i;
-            opcionSegmentada(t, n[i], Idioma.t("Tamaño ", "Size ") + n[i], i == tamano, () -> { tamano = cual; montaBotones(sitios); });
+            opcionSegmentada(t, n[i], Idioma.t("Tamaño ", "Size ", "Размер ") + n[i], i == tamano, () -> { tamano = cual; montaBotones(sitios); });
         }
         botones.addView(t, medida(0));
         for (int sitio : sitios)
-            botones.addView(Pixel.boton(this, sitios.size() == 1 ? Idioma.t("Añadir a la pantalla de inicio", "Add to home screen") : Idioma.t("Añadir widget de ", "Add widget for ") + Tiempo.lugar(this, sitio), false, v -> ponWidget(sitio)), medida(8));
+            botones.addView(Pixel.boton(this, sitios.size() == 1
+                ? Idioma.t("Añadir a la pantalla de inicio", "Add to home screen", "Добавить на рабочий стол")
+                : Idioma.t("Añadir widget de ", "Add widget for ", "Виджет · ") + Tiempo.lugar(this, sitio), false, v -> ponWidget(sitio)), medida(8));
     }
 
     private void montaUnidades() {
@@ -295,12 +309,35 @@ public class Ajustes extends Activity {
         opcionSegmentada(unidades, "°F", "Fahrenheit", f, () -> ponUnidad(true));
         distancias.removeAllViews();
         boolean mi = Tiempo.enMillas(this);
-        opcionSegmentada(distancias, "km/h", Idioma.t("Kilómetros", "Kilometers"), !mi, () -> { Tiempo.ponMillas(this, false); montaUnidades(); });
-        opcionSegmentada(distancias, "mph", Idioma.t("Millas", "Miles"), mi, () -> { Tiempo.ponMillas(this, true); montaUnidades(); });
+        opcionSegmentada(distancias, Idioma.t("km/h", "km/h", "км/ч"), Idioma.t("Kilómetros", "Kilometers", "Километры"), !mi, () -> { Tiempo.ponMillas(this, false); montaUnidades(); });
+        opcionSegmentada(distancias, "mph", Idioma.t("Millas", "Miles", "Мили"), mi, () -> { Tiempo.ponMillas(this, true); montaUnidades(); });
         reloj.removeAllViews();
         boolean en24 = Tiempo.en24(this);
-        opcionSegmentada(reloj, "24 h", Idioma.t("Reloj de 24 horas", "24-hour clock"), en24, () -> ponHora(true));
-        opcionSegmentada(reloj, "12 h", Idioma.t("Reloj de 12 horas", "12-hour clock"), !en24, () -> ponHora(false));
+        opcionSegmentada(reloj, Idioma.t("24 h", "24 h", "24 ч"), Idioma.t("Reloj de 24 horas", "24-hour clock", "24-часовой формат"), en24, () -> ponHora(true));
+        opcionSegmentada(reloj, Idioma.t("12 h", "12 h", "12 ч"), Idioma.t("Reloj de 12 horas", "12-hour clock", "12-часовой формат"), !en24, () -> ponHora(false));
+    }
+
+    private void montaIdioma() {
+        idiomaFila.removeAllViews();
+        String cur = Sitio.cargaIdioma(this);
+        String[][] ops = {
+            {"", Idioma.t("Auto", "Auto", "Авто"), Idioma.t("Idioma del sistema", "System language", "Язык системы")},
+            {"ru", "RU", "Русский"},
+            {"en", "EN", "English"},
+            {"es", "ES", "Español"}
+        };
+        for (String[] op : ops) {
+            String cod = op[0];
+            opcionSegmentada(idiomaFila, op[1], op[2], cod.equals(cur), () -> ponIdioma(cod));
+        }
+    }
+
+    private void ponIdioma(String cod) {
+        if (cod.equals(Sitio.cargaIdioma(this))) return;
+        Sitio.ponIdioma(this, cod);
+        Context c = getApplicationContext();
+        new Thread(() -> Widget.pintaTodos(c)).start();
+        recreate();
     }
 
     private void ponHora(boolean en24) {
@@ -318,7 +355,6 @@ public class Ajustes extends Activity {
         new Thread(() -> Widget.pintaTodos(c)).start();
     }
 
-    /** Selector segmentado en píldora estilo glyph-rice (pista #0E0E0E + pulgar activo #F2F2F2). */
     private LinearLayout pistaSegmentada() {
         LinearLayout l = new LinearLayout(this);
         l.setPadding(dp(4), dp(4), dp(4), dp(4));
@@ -329,7 +365,7 @@ public class Ajustes extends Activity {
         TextView b = Pixel.mono(this, texto, 13, elegida ? Tema.INK : Tema.SECONDARY);
         b.setGravity(Gravity.CENTER);
         b.setMinHeight(dp(40));
-        b.setPadding(dp(12), dp(8), dp(12), dp(8));
+        b.setPadding(dp(8), dp(8), dp(8), dp(8));
         b.setBackground(Tema.Caja.segThumb(this, elegida));
         b.setContentDescription(voz);
         b.setSelected(elegida);
@@ -349,7 +385,7 @@ public class Ajustes extends Activity {
                 if (!vistas.containsKey(v)) return;
                 vistas.put(v, b);
                 v.setImageBitmap(b[0]);
-                v.setContentDescription(f.lugar + ", " + (f.estado.hayDatos ? f.estado.grados + Idioma.t(" grados, ", " degrees, ") : "") + f.texto);
+                v.setContentDescription(f.lugar + ", " + (f.estado.hayDatos ? f.estado.grados + Idioma.t(" grados, ", " degrees, ", "°, ") : "") + f.texto);
             });
         });
     }
@@ -360,7 +396,7 @@ public class Ajustes extends Activity {
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
                 monta();
-                if (!bien) aviso.setText(Idioma.t("No se pudieron actualizar todos los sitios", "Could not update all places"));
+                if (!bien) aviso.setText(Idioma.t("No se pudieron actualizar todos los sitios", "Could not update all places", "Не удалось обновить все места"));
             });
         }).start();
     }
@@ -379,7 +415,7 @@ public class Ajustes extends Activity {
         String n = Tiempo.lugar(this, sitio);
         Sitio.quita(this, sitio);
         monta();
-        aviso.setText(Idioma.t("Eliminado ", "Removed ") + n);
+        aviso.setText(Idioma.t("Eliminado ", "Removed ", "Удалено: ") + n);
         Context c = getApplicationContext();
         new Thread(() -> Widget.pintaTodos(c)).start();
     }
@@ -406,7 +442,7 @@ public class Ajustes extends Activity {
         l.setOrientation(LinearLayout.VERTICAL);
         l.setPadding(dp(20), dp(20), dp(20), dp(20));
         l.setBackground(Tema.Caja.dialog(this));
-        l.addView(Pixel.sansMed(this, Idioma.t("Renombrar sitio", "Rename place"), 18, Tema.FG));
+        l.addView(Pixel.sansMed(this, Idioma.t("Renombrar sitio", "Rename place", "Переименовать"), 18, Tema.FG));
         EditText e = campo();
         e.setText(Tiempo.lugar(this, sitio));
         e.setSelection(e.length());
@@ -422,9 +458,9 @@ public class Ajustes extends Activity {
         e.setImeOptions(EditorInfo.IME_ACTION_DONE);
         e.setOnEditorActionListener((v, a, k) -> { guarda.run(); return true; });
         l.addView(e, medida(16));
-        l.addView(Pixel.sans(this, Idioma.t("Déjalo vacío para usar el nombre original", "Leave empty to restore the original name"), 12, Tema.SECONDARY), medida(8));
-        l.addView(Pixel.boton(this, Idioma.t("Guardar", "Save"), true, v -> guarda.run()), medida(16));
-        l.addView(Pixel.boton(this, Idioma.t("Cancelar", "Cancel"), false, v -> d.dismiss()), medida(8));
+        l.addView(Pixel.sans(this, Idioma.t("Déjalo vacío para usar el nombre original", "Leave empty to restore the original name", "Оставь пустым для исходного названия"), 12, Tema.SECONDARY), medida(8));
+        l.addView(Pixel.boton(this, Idioma.t("Guardar", "Save", "Сохранить"), true, v -> guarda.run()), medida(16));
+        l.addView(Pixel.boton(this, Idioma.t("Cancelar", "Cancel", "Отмена"), false, v -> d.dismiss()), medida(8));
         d.setContentView(l);
         if (d.getWindow() != null) {
             d.getWindow().setBackgroundDrawable(new ColorDrawable(0));
@@ -450,24 +486,24 @@ public class Ajustes extends Activity {
 
     private void buscar() {
         String q = busca.getText().toString().trim();
-        if (q.length() < 2) { aviso.setText(Idioma.t("Escribe al menos dos letras", "Type at least two letters")); return; }
+        if (q.length() < 2) { aviso.setText(Idioma.t("Escribe al menos dos letras", "Type at least two letters", "Введи хотя бы две буквы")); return; }
         getSystemService(InputMethodManager.class).hideSoftInputFromWindow(busca.getWindowToken(), 0);
-        aviso.setText(Idioma.t("Buscando…", "Searching…"));
+        aviso.setText(Idioma.t("Buscando…", "Searching…", "Поиск…"));
         lista.removeAllViews();
         new Thread(() -> {
             try {
                 JSONArray r = new JSONObject(Tiempo.baja("https://geocoding-api.open-meteo.com/v1/search?count=6&language=" + Idioma.codigo() + "&name=" + Uri.encode(q))).optJSONArray("results");
                 runOnUiThread(() -> resultados(r, q));
             } catch (Exception e) {
-                runOnUiThread(() -> aviso.setText(Idioma.t("No se pudo buscar. Revisa la conexión", "Could not search. Check your connection")));
+                runOnUiThread(() -> aviso.setText(Idioma.t("No se pudo buscar. Revisa la conexión", "Could not search. Check your connection", "Ошибка поиска. Проверь сеть")));
             }
         }).start();
     }
 
     private void resultados(JSONArray r, String q) {
         lista.removeAllViews();
-        if (r == null || r.length() == 0) { aviso.setText(Idioma.t("Sin resultados para «", "No results for “") + q + Idioma.t("»", "”")); return; }
-        aviso.setText(Idioma.t("Elige un resultado", "Select a result"));
+        if (r == null || r.length() == 0) { aviso.setText(Idioma.t("Sin resultados para «", "No results for “", "Ничего не найдено: «") + q + Idioma.t("»", "”", "»")); return; }
+        aviso.setText(Idioma.t("Elige un resultado", "Select a result", "Выбери город"));
         for (int i = 0; i < r.length(); i++) {
             JSONObject o = r.optJSONObject(i);
             if (o == null) continue;
@@ -486,13 +522,13 @@ public class Ajustes extends Activity {
         if (aqui) Sitio.ponAqui(this, s);
         lista.removeAllViews();
         busca.setText("");
-        aviso.setText(Idioma.t("Descargando datos de ", "Downloading data for ") + nombre + "…");
+        aviso.setText(Idioma.t("Descargando datos de ", "Downloading data for ", "Загрузка погоды: ") + nombre + "…");
         new Thread(() -> {
             boolean bien = Widget.refresca(getApplicationContext(), Collections.singleton(s), true, 10 * Tiempo.MINUTO);
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
                 if (bien) toca(s);
-                else { monta(); aviso.setText(Idioma.t("Añadido ", "Added ") + nombre + Idioma.t(", pero sin datos todavía", ", but could not download data yet")); }
+                else { monta(); aviso.setText(Idioma.t("Añadido ", "Added ", "Добавлено: ") + nombre + Idioma.t(", pero sin datos todavía", ", but could not download data yet", ", но данные пока недоступны")); }
             });
         }).start();
     }
@@ -511,8 +547,8 @@ public class Ajustes extends Activity {
         LocationManager m = getSystemService(LocationManager.class);
         Location mejor = Donde.ultima(this, 2 * Tiempo.HORA);
         if (mejor != null) { ponUbicacion(mejor); return; }
-        if (!m.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) { aviso.setText(Idioma.t("Activa la ubicación o busca la ciudad", "Turn on location or search for a city")); return; }
-        aviso.setText(Idioma.t("Buscando ubicación…", "Finding location…"));
+        if (!m.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) { aviso.setText(Idioma.t("Activa la ubicación o busca la ciudad", "Turn on location or search for a city", "Включи геолокацию или найди город вручную")); return; }
+        aviso.setText(Idioma.t("Buscando ubicación…", "Finding location…", "Определение локации…"));
         paraUbicacion();
         oye = new LocationListener() {
             @Override public void onLocationChanged(Location x) { paraUbicacion(); ponUbicacion(x); }
@@ -521,11 +557,11 @@ public class Ajustes extends Activity {
             @Override public void onProviderDisabled(String p) { }
         };
         m.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 0, 0, oye);
-        hilo.postAtTime(() -> { paraUbicacion(); aviso.setText(Idioma.t("No se encontró ubicación. Busca la ciudad", "Could not get location. Search for a city")); }, "ubi", android.os.SystemClock.uptimeMillis() + 15000);
+        hilo.postAtTime(() -> { paraUbicacion(); aviso.setText(Idioma.t("No se encontró ubicación. Busca la ciudad", "Could not get location. Search for a city", "Локация не найдена. Найди город по названию")); }, "ubi", android.os.SystemClock.uptimeMillis() + 15000);
     }
     @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) {
         if (r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED) ubicar();
-        else aviso.setText(Idioma.t("Sin permiso de ubicación. Busca la ciudad por nombre", "No location permission. Search by name"));
+        else aviso.setText(Idioma.t("Sin permiso de ubicación. Busca la ciudad por nombre", "No location permission. Search by name", "Нет доступа к геолокации. Найди город по названию"));
     }
     private void ponUbicacion(Location x) {
         new Thread(() -> {
@@ -539,7 +575,11 @@ public class Ajustes extends Activity {
         PendingIntent p = PendingIntent.getBroadcast(this, sitio * 100 + 97 + tamano, new Intent(this, Toque.class).putExtra("sitio", sitio).putExtra("hora", Toque.PUESTO),
             PendingIntent.FLAG_UPDATE_CURRENT | (android.os.Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0));
         if (!m.isRequestPinAppWidgetSupported() || !m.requestPinAppWidget(new ComponentName(this, Widget.TAMANOS[tamano]), null, p))
-            widgetT.setText(Idioma.t("Mantén pulsado un hueco en la pantalla de inicio, entra en Widgets y busca dotWeather", "Long-press an empty spot on your home screen, open Widgets and look for dotWeather"));
+            widgetT.setText(Idioma.t(
+                "Mantén pulsado un hueco en la pantalla de inicio, entra en Widgets y busca dotWeather",
+                "Long-press an empty spot on your home screen, open Widgets and look for dotWeather",
+                "Удерживай пустое место на рабочем столе → Виджеты → dotWeather"
+            ));
     }
 
     private static void redondea(View v, int r) {

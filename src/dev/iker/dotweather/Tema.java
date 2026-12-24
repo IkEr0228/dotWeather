@@ -47,15 +47,15 @@ final class Tema {
         return fDoto;
     }
     static Typeface sans(Context c) {
-        if (fSans == null) fSans = c.getResources().getFont(R.font.space_grotesk);
+        if (fSans == null) fSans = c.getResources().getFont(R.font.manrope);
         return fSans;
     }
     static Typeface sansMed(Context c) {
-        if (fSansMed == null) fSansMed = c.getResources().getFont(R.font.space_grotesk_medium);
+        if (fSansMed == null) fSansMed = c.getResources().getFont(R.font.manrope_medium);
         return fSansMed;
     }
     static Typeface mono(Context c) {
-        if (fMono == null) fMono = c.getResources().getFont(R.font.space_mono);
+        if (fMono == null) fMono = c.getResources().getFont(R.font.jetbrains_mono);
         return fMono;
     }
 

@@ -9,7 +9,7 @@ import javax.imageio.ImageIO;
 public class Parajes {
     public static void main(String[] a) throws Exception {
         Font fDoto = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/doto.ttf"));
-        Font fMono = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/space_mono.ttf"));
+        Font fMono = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/jetbrains_mono.ttf"));
         int[][] c = {{0,2,10},{0,4,18},{0,0,22},{4,3,15},{5,3,11}};
         float[] r = {.24f,.88f,.28f,.55f,.38f};
         int s = 3, T = 5, gap = 12, pad = 12;

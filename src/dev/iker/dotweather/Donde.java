@@ -53,6 +53,6 @@ final class Donde {
             List<Address> a = new Geocoder(c, new Locale(Idioma.codigo())).getFromLocation(x.getLatitude(), x.getLongitude(), 1);
             if (a != null && !a.isEmpty() && a.get(0).getLocality() != null) return a.get(0).getLocality();
         } catch (Exception e) { /* sin nombre, pero las coordenadas valen */ }
-        return Idioma.t("Mi ubicación", "My location");
+        return Idioma.t("Mi ubicación", "My location", "Моё место");
     }
 }
