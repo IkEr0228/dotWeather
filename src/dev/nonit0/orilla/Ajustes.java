@@ -9,8 +9,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
-import android.location.Address;
-import android.location.Geocoder;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
@@ -42,8 +40,10 @@ import org.json.JSONObject;
 /** Sitios, widget y versión. También es la pantalla de configuración del widget. */
 public class Ajustes extends Activity {
     private EditText busca;
-    private LinearLayout lista, cuadros, botones;
-    private TextView titulo, otro, widgetT;
+    private LinearLayout lista, cuadros, paisajes, botones, unidades, distancias;
+    /** Tamaño elegido para el widget nuevo: posición en Widget.TAMANOS. */
+    private int tamano = 2;
+    private TextView titulo, otro, paisajeT, paisajeD, widgetT;
     /** Lo que se ve en cada sitio de la lista, con sus fotogramas. */
     private final Map<ImageView, Bitmap[]> vistas = new LinkedHashMap<>();
     private final ExecutorService taller = Executors.newSingleThreadExecutor();
@@ -117,12 +117,27 @@ public class Ajustes extends Activity {
         paraBuscar = new View[]{busca, fila};
 
         if (widgetId == 0) {
+            paisajeT = Pixel.texto(this, "", 24, Pixel.CLARO);
+            l.addView(paisajeT, medida(32));
+            paisajeD = Pixel.texto(this, "", 18, Pixel.SUAVE);
+            l.addView(paisajeD, medida(10));
+            paisajes = new LinearLayout(this);
+            paisajes.setOrientation(LinearLayout.VERTICAL);
+            l.addView(paisajes, medida(6));
+
             l.addView(Pixel.texto(this, Idioma.t("El widget", "The widget"), 24, Pixel.CLARO), medida(32));
             widgetT = Pixel.texto(this, "", 18, Pixel.SUAVE);
             l.addView(widgetT, medida(10));
             botones = new LinearLayout(this);
             botones.setOrientation(LinearLayout.VERTICAL);
             l.addView(botones, medida(6));
+
+            l.addView(Pixel.texto(this, Idioma.t("Unidades", "Units"), 24, Pixel.CLARO), medida(32));
+            unidades = new LinearLayout(this);
+            l.addView(unidades, medida(10));
+            distancias = new LinearLayout(this);
+            l.addView(distancias, medida(8));
+            montaUnidades();
         }
 
         l.addView(Pixel.texto(this, Idioma.t("Versiones nuevas", "New versions"), 24, Pixel.CLARO), medida(32));
@@ -153,6 +168,7 @@ public class Ajustes extends Activity {
     @Override protected void onResume() {
         super.onResume();
         hilo.post(anima);
+        if (unidades != null) montaUnidades();
         Version.oyente = () -> pintaVersion("");
         Tarea.programaVersion(this);
         pintaVersion("");
@@ -233,8 +249,89 @@ public class Ajustes extends Activity {
         if (botones == null) return;
         widgetT.setText(Idioma.t("Toca el paisaje para abrir la app, una barra para ver esa hora y el triángulo para pasar el día entero.", "Tap the landscape to open the app, a bar to see that hour and the triangle to play the whole day.")
             + (sitios.size() > 1 ? Idioma.t(" Puedes poner uno por cada sitio.", " You can add one for each place.") : Idioma.t(" Con más sitios puedes poner varios a la vez.", " With more places you can have several at once.")));
+        montaBotones(sitios);
+        montaPaisajes(sitios.size() > 1);
+    }
+    /** Una miniatura por paisaje, con la luz que hay ahora en el sitio que se estaba viendo. */
+    private void montaPaisajes(boolean varios) {
+        int sitio = Sitio.visto(this), suyo = Tiempo.automatico(this, sitio), mano = Tiempo.aMano(this, sitio);
+        paisajeT.setText(Idioma.t("El paisaje de ", "The landscape for ") + Tiempo.lugar(this, sitio));
+        paisajeD.setText(Idioma.t("En automático sale según cómo es el sitio: ", "On automatic it depends on the place: ") + Paraje.nombre(suyo).toLowerCase(Locale.ROOT) + "."
+            + (varios ? Idioma.t(" Para cambiar el de otro, ábrelo antes en la app.", " To change another one, open it in the app first.") : ""));
+        paisajes.removeAllViews();
+        int an = (getResources().getDisplayMetrics().widthPixels - dp(48)) / 3, px = Math.max(1, an / 125);
+        LinearLayout fila = null;
+        for (int i = -1; i < Paraje.CUANTOS; i++) {
+            int cual = i;
+            if ((i + 1) % 3 == 0) { fila = new LinearLayout(this); paisajes.addView(fila, medida(8)); }
+            LinearLayout celda = new LinearLayout(this);
+            celda.setOrientation(LinearLayout.VERTICAL);
+            ImageView v = new ImageView(this);
+            v.setScaleType(ImageView.ScaleType.FIT_XY);
+            v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            v.setOnClickListener(x -> ponPaisaje(sitio, cual));
+            celda.addView(v, new LinearLayout.LayoutParams(-1, an * 5 / 9));
+            LinearLayout nombre = new LinearLayout(this);
+            opcion(nombre, i < 0 ? "Auto" : Paraje.nombre(i), i < 0 ? Idioma.t("Automático", "Automatic") : Paraje.nombre(i), i == mano, () -> ponPaisaje(sitio, cual));
+            TextView t = (TextView) nombre.getChildAt(0);
+            t.setPadding(dp(4), t.getPaddingTop(), dp(4), t.getPaddingBottom());
+            celda.addView(nombre, medida(2));
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1);
+            if (fila.getChildCount() > 0) p.leftMargin = dp(8);
+            fila.addView(celda, p);
+            if (taller.isShutdown()) return;
+            taller.execute(() -> {
+                Tiempo.Foto f = Tiempo.foto(this, sitio, System.currentTimeMillis());
+                f.estado.paisaje = cual < 0 ? suyo : cual;
+                f.estado.hayDatos = false;
+                Escena e = new Escena(an / px, an * 5 / 9 / px, f.estado);
+                Bitmap b = Bitmap.createScaledBitmap(Bitmap.createBitmap(e.pinta(1), e.w, e.h, Bitmap.Config.ARGB_8888), e.w * px, e.h * px, false);
+                runOnUiThread(() -> v.setImageBitmap(b));
+            });
+        }
+    }
+    private void ponPaisaje(int sitio, int cual) {
+        Tiempo.ponPaisaje(this, sitio, cual);
+        monta();
+        Context c = getApplicationContext();
+        new Thread(() -> Widget.pintaTodos(c)).start();
+    }
+    private void montaBotones(List<Integer> sitios) {
         botones.removeAllViews();
+        LinearLayout t = new LinearLayout(this);
+        String[] n = {"2×2", "4×2", "4×4"};
+        for (int i = 0; i < n.length; i++) {
+            int cual = i;
+            opcion(t, n[i], Idioma.t("Tamaño ", "Size ") + n[i], i == tamano, () -> { tamano = cual; montaBotones(sitios); });
+        }
+        botones.addView(t, medida(8));
         for (int sitio : sitios) botones.addView(Pixel.boton(this, sitios.size() == 1 ? Idioma.t("Poner en la pantalla de inicio", "Add to home screen") : Idioma.t("Poner el de ", "Add the one for ") + Tiempo.lugar(this, sitio), false, v -> ponWidget(sitio)), medida(8));
+    }
+    private void montaUnidades() {
+        unidades.removeAllViews();
+        boolean f = Tiempo.enFahrenheit(this);
+        opcion(unidades, "°C", "Celsius", !f, () -> ponUnidad(false));
+        opcion(unidades, "°F", "Fahrenheit", f, () -> ponUnidad(true));
+        distancias.removeAllViews();
+        boolean mi = Tiempo.enMillas(this);
+        opcion(distancias, "km/h", Idioma.t("Kilómetros", "Kilometers"), !mi, () -> { Tiempo.ponMillas(this, false); montaUnidades(); });
+        opcion(distancias, "mph", Idioma.t("Millas", "Miles"), mi, () -> { Tiempo.ponMillas(this, true); montaUnidades(); });
+    }
+    private void ponUnidad(boolean f) {
+        Tiempo.ponFahrenheit(this, f);
+        montaUnidades();
+        monta();
+        Context c = getApplicationContext();
+        new Thread(() -> Widget.pintaTodos(c)).start();
+    }
+    /** Una de varias opciones en fila; la elegida va en claro. */
+    private void opcion(LinearLayout fila, String texto, String voz, boolean elegida, Runnable al) {
+        TextView b = Pixel.boton(this, texto, elegida, v -> al.run());
+        b.setContentDescription(voz);
+        b.setSelected(elegida);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1);
+        if (fila.getChildCount() > 0) p.leftMargin = dp(8);
+        fila.addView(b, p);
     }
     private void dibuja(ImageView v, int sitio, int an, int al) {
         if (taller.isShutdown()) return;
@@ -271,6 +368,7 @@ public class Ajustes extends Activity {
         if (widgetId == 0) { Sitio.mira(this, sitio); setResult(RESULT_OK); }
         else {
             Sitio.ponWidget(this, widgetId, sitio);
+            Sitio.mira(this, sitio);
             Context c = getApplicationContext();
             new Thread(() -> Widget.pintaTodos(c)).start();
         }
@@ -309,14 +407,15 @@ public class Ajustes extends Activity {
             JSONObject o = r.optJSONObject(i);
             String nombre = o.optString("name"), zona = o.optString("admin1"), pais = o.optString("country");
             TextView b = Pixel.boton(this, nombre + (zona.isEmpty() ? "" : ", " + zona) + (pais.isEmpty() ? "" : " (" + pais + ")"), false,
-                v -> elige(nombre, o.optDouble("latitude"), o.optDouble("longitude")));
+                v -> elige(nombre, o.optDouble("latitude"), o.optDouble("longitude"), false));
             b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
             lista.addView(b, medida(8));
         }
     }
 
-    private void elige(String nombre, double lat, double lon) {
+    private void elige(String nombre, double lat, double lon, boolean aqui) {
         int s = Sitio.agrega(this, nombre, lat, lon);
+        if (aqui) Sitio.ponAqui(this, s);
         lista.removeAllViews();
         busca.setText("");
         aviso.setText(Idioma.t("Bajando los datos de ", "Downloading data for ") + nombre + "…");
@@ -336,14 +435,8 @@ public class Ajustes extends Activity {
             return;
         }
         LocationManager m = getSystemService(LocationManager.class);
-        Location mejor = null;
-        for (String p : m.getProviders(true)) {
-            try {
-                Location x = m.getLastKnownLocation(p);
-                if (x != null && (mejor == null || x.getTime() > mejor.getTime())) mejor = x;
-            } catch (SecurityException e) { /* ese proveedor pide ubicación exacta */ }
-        }
-        if (mejor != null && System.currentTimeMillis() - mejor.getTime() < 2 * Tiempo.HORA) { ponUbicacion(mejor); return; }
+        Location mejor = Donde.ultima(this, 2 * Tiempo.HORA);
+        if (mejor != null) { ponUbicacion(mejor); return; }
         if (!m.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) { aviso.setText(Idioma.t("Activa la ubicación del móvil o busca la ciudad.", "Turn on location or search for the city.")); return; }
         aviso.setText(Idioma.t("Buscando dónde estás…", "Finding where you are…"));
         LocationListener oye = new LocationListener() {
@@ -361,22 +454,17 @@ public class Ajustes extends Activity {
     }
     private void ponUbicacion(Location x) {
         new Thread(() -> {
-            String n = Idioma.t("Mi ubicación", "My location");
-            try {
-                List<Address> a = new Geocoder(this, new Locale(Idioma.codigo())).getFromLocation(x.getLatitude(), x.getLongitude(), 1);
-                if (a != null && !a.isEmpty() && a.get(0).getLocality() != null) n = a.get(0).getLocality();
-            } catch (Exception e) { /* sin nombre, pero las coordenadas valen */ }
-            String nombre = n;
-            runOnUiThread(() -> elige(nombre, x.getLatitude(), x.getLongitude()));
+            String nombre = Donde.nombre(this, x);
+            runOnUiThread(() -> elige(nombre, x.getLatitude(), x.getLongitude(), true));
         }).start();
     }
 
     private void ponWidget(int sitio) {
         AppWidgetManager m = AppWidgetManager.getInstance(this);
         // Android añade el número del widget a este aviso, por eso tiene que ser modificable
-        PendingIntent p = PendingIntent.getBroadcast(this, sitio * 100 + 99, new Intent(this, Toque.class).putExtra("sitio", sitio).putExtra("hora", Toque.PUESTO),
+        PendingIntent p = PendingIntent.getBroadcast(this, sitio * 100 + 97 + tamano, new Intent(this, Toque.class).putExtra("sitio", sitio).putExtra("hora", Toque.PUESTO),
             PendingIntent.FLAG_UPDATE_CURRENT | (android.os.Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0));
-        if (!m.isRequestPinAppWidgetSupported() || !m.requestPinAppWidget(new ComponentName(this, Widget.class), null, p))
+        if (!m.isRequestPinAppWidgetSupported() || !m.requestPinAppWidget(new ComponentName(this, Widget.TAMANOS[tamano]), null, p))
             widgetT.setText(Idioma.t("Tu pantalla de inicio no deja ponerlo desde aquí. Mantén pulsado un hueco, entra en Widgets y busca Orilla.", "Your home screen does not allow adding it from here. Long-press an empty spot, open Widgets and look for Orilla."));
     }
     // ---------- piezas ----------

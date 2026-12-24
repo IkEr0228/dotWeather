@@ -24,7 +24,7 @@ final class Consejo {
         else { c.titulo = Idioma.t("Agua y sombra", "Water and shade"); if (!noche) c.cosa = Dibujo.GAFAS; }
         if (uv >= 6 && c.cosa != Dibujo.PARAGUAS) { c.titulo += Idioma.t(", y crema solar", ", and sunscreen"); c.cosa = Dibujo.GAFAS; }
         c.duerme = noche && (h < 7 || h >= 23);
-        c.detalle = Idioma.t("Sensación de ", "Feels like ") + Math.round(siente) + "°. " + salir(o, dia, ahora);
+        c.detalle = Idioma.t("Sensación de ", "Feels like ") + Tiempo.grados(siente) + "°. " + salir(o, dia, ahora);
         return c;
     }
 

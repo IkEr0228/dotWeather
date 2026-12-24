@@ -22,6 +22,9 @@ final class Pintor {
         Bitmap[] fotos; boolean conBarras;
         /** Parte del alto, desde abajo, que ocupan las barras y su hora. */
         float zonaBarras;
+        /** Reloj del widget, en partes del alto: letra y línea base. Y en partes del ancho, el margen. */
+        float letraReloj, baseReloj, margenReloj;
+        int colorReloj;
     }
 
     static Hoja pinta(Context c, Tiempo.Foto f, int anchoPx, int altoPx, int fotogramas, boolean corriendo) {
@@ -29,7 +32,9 @@ final class Pintor {
         // Tope de memoria que Android deja a un widget: con esto los 4 fotogramas caben de sobra
         double exceso = Math.sqrt(anchoPx * (double) altoPx / 1_300_000);
         if (exceso > 1) { anchoPx /= exceso; altoPx /= exceso; }
-        int s = Math.max(1, Math.round(anchoPx / 195f));
+        // En los widgets estrechos el píxel no baja de 1,4 dp, para que se lea
+        float dp = c.getResources().getDisplayMetrics().density;
+        int s = Math.max(1, Math.round(anchoPx / dp < 185 ? Math.max(anchoPx / 195f, 1.4f * dp) : anchoPx / 195f));
         Escena esc = new Escena(Math.round(anchoPx / (float) s), Math.round(altoPx / (float) s), f.estado);
         int W = esc.w * s, H = esc.h * s;
         boolean redondear = Build.VERSION.SDK_INT < 31;
@@ -45,15 +50,22 @@ final class Pintor {
             }
             Canvas cv = new Canvas(b);
             textos(c, cv, esc, f, s, H);
+            int tono = f.estado.paisaje == Paraje.CIUDAD && !esc.noche ? 0 : 4;     // sobre la acera clara, en oscuro
             if (esc.conBarras && f.estado.temps != null)
-                pega(cv, corriendo ? Dibujo.pausa(4) : Dibujo.play(4), esc.pal, esc.w - esc.margen - 7, esc.suelo - 8, s);
+                pega(cv, corriendo ? Dibujo.pausa(tono) : Dibujo.play(tono), esc.pal, esc.w - esc.margen - 7, esc.suelo - 8, s);
             if (redondear) recorta(cv, W, H, 24 * c.getResources().getDisplayMetrics().density);
             r[n] = b;
         }
         Hoja h = new Hoja();
         h.fotos = r; h.conBarras = esc.conBarras; h.zonaBarras = 47f / esc.h;
+        h.letraReloj = LETRA_RELOJ / (float) esc.h;
+        h.baseReloj = (esc.estrecho ? esc.h - 34 : esc.margen + 13) / (float) esc.h;
+        h.margenReloj = esc.margen / (float) esc.w;
+        h.colorReloj = 0xff000000 | esc.pal[5];
         return h;
     }
+    /** Alto de la letra del reloj, en píxeles del dibujo. */
+    private static final int LETRA_RELOJ = 20;
 
     static void pega(Canvas cv, Cuadro q, int[] pal, int x, int y, int s) {
         Paint p = new Paint();
@@ -85,8 +97,15 @@ final class Pintor {
         p.setColor(claro);
         p.setShadowLayer(.01f, s * .6f, s * .6f, 0xff000000 | esc.pal[0]);
         p.setTextSize(14 * s);
-        float y = (esc.techo + esc.margen + 8) * s;
+        if (esc.estrecho && esc.techo == 0) {
+            float todo = (esc.w - 2 * esc.margen) * s;
+            cv.drawText(TextUtils.ellipsize(f.lugar, p, todo, TextUtils.TruncateAt.END).toString(), m, H - 20 * s, p);
+            p.setTextSize(10.5f * s);
+            cv.drawText(TextUtils.ellipsize(f.texto, p, todo, TextUtils.TruncateAt.END).toString(), m, H - 8 * s, p);
+            return;
+        }
         boolean app = esc.techo > 0;     // en la app el nombre se puede tocar: lleva chincheta
+        float y = (esc.techo + esc.margen + (app ? 8 : 27)) * s;     // en el widget, encima va el reloj
         String lugar = TextUtils.ellipsize(f.lugar, p, sitio - (app ? 11 * s : 0), TextUtils.TruncateAt.END).toString();
         cv.drawText(lugar, m, y, p);
         if (app) pega(cv, Dibujo.chincheta(5), esc.pal, esc.margen + Math.round(p.measureText(lugar) / s) + 4, Math.round(y / s) - 8, s);

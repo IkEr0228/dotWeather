@@ -11,7 +11,7 @@ public final class Escena {
     public static final int FOTOGRAMAS = 4;
 
     /** De qué está hecho cada píxel: cada materia tiene sus propios 6 tonos. */
-    static final int CIELO = 0, ROCA = 1, BOSQUE = 2, AGUA = 3, CASA = 4, SUELO = 5;
+    static final int CIELO = 0, ROCA = 1, BOSQUE = 2, AGUA = 3, CASA = 4, SUELO = 5, ARENA = 6, EDIFICIO = 7, CAMPOS = 8;
     static final int[][] MATERIAS = {
         null,
         {0x1f1a33, 0x3b3557, 0x5f5a80, 0x8d8aa6, 0xbdbccb, 0xfbf6e6},
@@ -19,6 +19,9 @@ public final class Escena {
         {0x0c1a3c, 0x143c6b, 0x1f6a96, 0x3f9fb8, 0x8ed3d0, 0xfff6dc},
         {0x2a1420, 0x7a2c2c, 0xb5502f, 0xdd8f4a, 0xf5d49a, 0xfff3d6},
         null,
+        {0x2e1626, 0x6b3230, 0xa85f3a, 0xd99a55, 0xf0cd8c, 0xfff0cc},
+        {0x141a33, 0x2c3a5e, 0x4d6288, 0x8093ad, 0xb9c4cc, 0xf6f2e2},
+        {0x1f1a14, 0x4a3f22, 0x7d6c30, 0xb59a48, 0xd9c878, 0xf7f0c0},
     };
     /** Tonos fijos que se suman a los 6 de la paleta: los usan los dibujos, los textos y las barras. */
     static final int SOL = 6, LLUEVE = 7, GATO = 8, GATO2 = 9, HOJA = 10, ROJO = 11, ROJO2 = 12, PANEL = 13, NUBE = 14, NUBE2 = 15, NUBE3 = 16;
@@ -79,6 +82,10 @@ public final class Escena {
         public boolean hayDatos = true;
         /** La pantalla para añadir un sitio: el lago en gris, con un «+». */
         public boolean esqueleto;
+        /** Qué paisaje se pinta: uno de los de Paraje. */
+        public int paisaje;
+        /** Costa de palmeras. */
+        public boolean tropical;
         /** Hora elegida, 0-23. */
         public int hora;
         /** Hora actual, para marcarla aunque se mire otra; -1 si es otro día. */
@@ -89,6 +96,8 @@ public final class Escena {
 
     public final int w, h, horizonte, suelo, margen, techo;
     public final boolean conBarras;
+    /** Widget estrecho: sin barras y con el nombre abajo, en la orilla, en vez de al lado de los grados. */
+    public final boolean estrecho;
     public final int[] pal;
     final Estado e;
     final float[] t;
@@ -97,7 +106,7 @@ public final class Escena {
     private final byte[] fijo;
     private final int[][] rampas;
     /** Materia con la que pinta pon(). */
-    private int de = CIELO;
+    int de = CIELO;
     final float k;      // brillo general
     final boolean noche, cerrado;
     int solX, solY, solR;
@@ -107,9 +116,10 @@ public final class Escena {
     public Escena(int w, int h, Estado e, int techo) {
         this.techo = techo;
         this.w = w; this.h = h; this.e = e;
-        conBarras = h >= 125;
+        conBarras = h >= 125 && w >= 160;
+        estrecho = w < 160 && h >= 100;
         margen = Math.max(8, Math.round(w * .07f));
-        suelo = conBarras ? h - 50 : h - 7;
+        suelo = conBarras ? h - 50 : estrecho ? h - (techo == 0 ? 50 : 34) : h - 7;
         horizonte = Math.round(suelo * (conBarras ? .67f : .74f));
         noche = e.momento == NOCHE;
         cerrado = e.cielo >= CUBIERTO;
@@ -126,7 +136,7 @@ public final class Escena {
         solY = Math.round(horizonte - solR * 1.1f - (float) Math.sin(Math.PI * f) * (alto - solR * .4f));
         int hueco = inicioNumeros() - solR - 4;     // entre el texto y los números
         if (solY - solR < techo + margen + altoNumero() + 3) solX = Math.min(solX, hueco);
-        float sube = Math.max(0, Math.min(1, (techo + margen + 34 - (solY - solR)) / 16f));
+        float sube = Math.max(0, Math.min(1, (techo + margen + (techo == 0 ? 52 : 34) - (solY - solR)) / 16f));
         if (solX < hueco) solX += Math.round((hueco - solX) * sube * sube * (3 - 2 * sube));
     }
 
@@ -185,14 +195,7 @@ public final class Escena {
         de = CIELO; cielo(n);
         if (!cerrado) astro();
         nubes();
-        de = ROCA; montanas();
-        de = BOSQUE; orillaLejana();
-        de = CASA; casa(n);
-        de = BOSQUE; abetos();
-        de = AGUA; agua(n);
-        if (!cerrado) estela(n);
-        de = CASA; barca();
-        de = SUELO; primerPlano();
+        if (e.paisaje == Paraje.LAGO) lago(n); else Paraje.pinta(this, n);
         de = CIELO;
         if (e.cielo == NIEBLA) bruma();
         if (e.cielo == LLUVIA || e.cielo == TORMENTA) lluvia(n);
@@ -209,6 +212,23 @@ public final class Escena {
         }
         return px;
     }
+
+    private void lago(int n) {
+        de = ROCA; montanas();
+        de = BOSQUE; orillaLejana();
+        de = CASA; casa(n);
+        de = BOSQUE; abetos();
+        de = AGUA; agua(n);
+        if (!cerrado) estela(n);
+        de = CASA; barca();
+        de = SUELO; primerPlano();
+    }
+    /** Lo que se mueve lo pinta aparte quien enseña la escena (la app), sin quedar dentro del fotograma. */
+    boolean vivo;
+    /** Quita el tono fijo que hubiera debajo. */
+    void fijo(int x, int y) { if (x >= 0 && y >= 0 && x < w && y < h) fijo[y * w + x] = 0; }
+    /** Un píxel con un tono fijo de la paleta ampliada. */
+    void fija(int x, int y, int tono) { if (x >= 0 && y >= 0 && x < w && y < h) fijo[y * w + x] = (byte) tono; }
 
     /** El mismo lago sin luz ni datos, con huecos donde irán el nombre, los grados y las barras. */
     private int[] esqueleto(int n) {
@@ -459,6 +479,7 @@ public final class Escena {
             rect(v, y - 6, 3, 3, vent);
         }
         pon(x + 5, y - 11, vent);
+        if (e.paisaje != Paraje.LAGO) return;
         // embarcadero
         rect(x - 10, y + 1, 50, 1, .1f);
         for (int i = 0; i < 5; i++) rect(x - 8 + i * 9, y + 1, 1, 3, .1f);
@@ -518,7 +539,9 @@ public final class Escena {
         rect(x + 1, y + 1, 13, 1, .5f); rect(x + 3, y + 2, 9, 1, .5f);
     }
 
-    void primerPlano() {
+    void primerPlano() { primerPlano(true); }
+    /** Sin juncos queda solo la hierba. */
+    void primerPlano(boolean juncos) {
         for (int x = 0; x < w; x++) {
             float f = x / (float) w;
             float a = (float) Math.pow(Math.abs(f - .52f) * 2, 2) * 15 + 2 + fbm(f * 16, 70) * 4;
@@ -526,6 +549,7 @@ public final class Escena {
             for (int y = suelo - Math.round(a + brizna); y < h; y++) { de = y < suelo + 4 ? SUELO : CIELO; pon(x, y, 0); }
         }
         de = SUELO;
+        if (!juncos) return;
         // juncos
         for (int i = 0; i < 15; i++) {
             boolean der = i >= 11;
@@ -555,7 +579,8 @@ public final class Escena {
             for (int j = 0; j < largo && y + j < suelo - 4; j++) pon(x - j / 3, y + j, i % 3 == 0 ? 5 : 4);
         }
         int alto = suelo - horizonte;
-        for (int i = 0; i < 16; i++) {       // ondas en el agua
+        if (e.paisaje == Paraje.CAMPO || e.paisaje == Paraje.DESIERTO) return;
+        for (int i = 0; i < 16; i++) {       // ondas en el agua o en el asfalto
             int edad = (n + i) % 4;
             float p = .15f + .75f * azar(i, 111);
             int cx = Math.round(azar(i, 112) * w), cy = horizonte + Math.round(p * alto);
@@ -592,7 +617,7 @@ public final class Escena {
         {{4, 5, 1, 5, 0, 4, 0, 1, 1, 0, 3, 0, 4, 1, 4, 9, 3, 10, 1, 10, 0, 9}},
     };
 
-    int altoNumero() { return Math.round(Math.min(40, suelo * .27f)); }
+    int altoNumero() { return Math.round(Math.min(Math.min(40, w * .33f), suelo * .27f)); }
 
     /** Borde izquierdo de los números, para que el texto no los pise. */
     public int inicioNumeros() {

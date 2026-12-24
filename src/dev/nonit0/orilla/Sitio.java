@@ -40,6 +40,7 @@ final class Sitio {
             p(c).edit().putInt("siguiente", s + 1).commit();
             l.add(s);
         }
+        Tiempo.prefs(c, s).edit().remove("paisaje").remove("aqui").commit();
         Tiempo.guardaLugar(c, s, nombre, lat, lon);
         guarda(c, l);
         return s;
@@ -49,6 +50,32 @@ final class Sitio {
         if (l.size() < 2 || !l.remove((Integer) s)) return;
         guarda(c, l);
         Tiempo.prefs(c, s).edit().clear().commit();
+    }
+
+    /** El sitio que se añadió con «Usar mi ubicación» y va detrás del móvil, o -1. */
+    static int aqui(Context c) {
+        for (int s : todos(c)) if (Tiempo.prefs(c, s).getBoolean("aqui", false)) return s;
+        return -1;
+    }
+    static void ponAqui(Context c, int s) {
+        for (int i : todos(c)) Tiempo.prefs(c, i).edit().putBoolean("aqui", i == s).commit();
+    }
+    /** Si el móvil se ha ido lejos, ese sitio pasa a ser donde está ahora. Fuera del hilo principal. Devuelve si ha cambiado. */
+    static boolean sigueme(Context c) {
+        int s = aqui(c);
+        if (s < 0 || c.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) return false;
+        android.location.Location x = Donde.busca(c);
+        if (x == null) return false;
+        SharedPreferences p = Tiempo.prefs(c, s);
+        float[] m = new float[1];
+        android.location.Location.distanceBetween(Double.parseDouble(p.getString("lat", "40.42")), Double.parseDouble(p.getString("lon", "-3.70")), x.getLatitude(), x.getLongitude(), m);
+        if (m[0] < 6000) return false;
+        String n = Donde.nombre(c, x);
+        synchronized (Sitio.class) {
+            if (aqui(c) != s) return false;
+            Tiempo.guardaLugar(c, s, n, x.getLatitude(), x.getLongitude());
+        }
+        return true;
     }
 
     /** Un widget nuevo coge el primer sitio que no tenga ya otro widget. */

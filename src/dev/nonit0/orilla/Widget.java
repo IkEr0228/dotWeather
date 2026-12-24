@@ -8,6 +8,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 import java.util.ArrayList;
@@ -16,6 +17,11 @@ import java.util.List;
 import java.util.TreeSet;
 
 public class Widget extends AppWidgetProvider {
+    /** Los tres tamaños del selector de widgets. Todos se pueden estirar después. */
+    public static class Chico extends Widget { }
+    public static class Ancho extends Widget { }
+    static final Class<?>[] TAMANOS = {Chico.class, Ancho.class, Widget.class};
+
     static final int[] FOTOS = {R.id.f0, R.id.f1, R.id.f2, R.id.f3};
 
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
@@ -24,7 +30,7 @@ public class Widget extends AppWidgetProvider {
     }
     @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle o) { aparte(this, c, false); }
     @Override public void onDeleted(Context c, int[] ids) { for (int id : ids) Sitio.quitaWidget(c, id); }
-    @Override public void onDisabled(Context c) { Tarea.quita(c); }
+    @Override public void onDisabled(Context c) { if (puestos(c).length == 0) Tarea.quita(c); }
 
     /** Repinta fuera del hilo principal y, si toca, baja datos nuevos. */
     static void aparte(BroadcastReceiver r, Context c, boolean bajar) {
@@ -55,7 +61,22 @@ public class Widget extends AppWidgetProvider {
         synchronized (bien) { return bien[0]; }
     }
 
-    private static int[] puestos(Context c) { return AppWidgetManager.getInstance(c).getAppWidgetIds(new ComponentName(c, Widget.class)); }
+    private static int[] puestos(Context c) {
+        List<Integer> r = new ArrayList<>();
+        for (Class<?> t : TAMANOS) for (int id : AppWidgetManager.getInstance(c).getAppWidgetIds(new ComponentName(c, t))) r.add(id);
+        int[] w = new int[r.size()];
+        for (int i = 0; i < w.length; i++) w[i] = r.get(i);
+        return w;
+    }
+    /** Al salir de la app, el widget desde el que se abrió (o el único que haya) se queda con el sitio que se estaba viendo. */
+    static void sigue(Context c, int abierto, int s) {
+        int[] w = puestos(c);
+        int cual = w.length == 1 ? w[0] : 0;
+        for (int id : w) if (id == abierto) cual = id;
+        if (cual == 0 || Sitio.deWidget(c, cual, w) == s) return;
+        Sitio.ponWidget(c, cual, s);
+        pintaTodos(c);
+    }
     /** Sitios que se ven en algún widget. */
     static Collection<Integer> conWidget(Context c) {
         Collection<Integer> r = new TreeSet<>();
@@ -84,9 +105,13 @@ public class Widget extends AppWidgetProvider {
             v.setContentDescription(android.R.id.background, f.lugar + ", "
                 + (f.estado.hayDatos ? f.estado.grados + Idioma.t(" grados, ", " degrees, ") : "") + f.texto);
             // El paisaje abre la app; las barras y el botón se quedan en el widget
-            v.setOnClickPendingIntent(android.R.id.background, PendingIntent.getActivity(c, 1000 + s,
-                new Intent(c, Inicio.class).putExtra("sitio", s).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            v.setOnClickPendingIntent(android.R.id.background, PendingIntent.getActivity(c, 100_000 + id,
+                new Intent(c, Inicio.class).putExtra("sitio", s).putExtra("widget", id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+            v.setViewVisibility(R.id.reloj, f.estado.esqueleto ? View.GONE : View.VISIBLE);
+            v.setTextViewTextSize(R.id.reloj, TypedValue.COMPLEX_UNIT_PX, al * d * h.letraReloj);
+            v.setTextColor(R.id.reloj, h.colorReloj);
+            v.setViewPadding(R.id.cajareloj, Math.round(an * d * h.margenReloj), Math.round(al * d * (h.baseReloj - h.letraReloj * .93f)), 0, 0);
             boolean barras = h.conBarras && f.estado.temps != null;
             v.setViewVisibility(R.id.horas, barras ? View.VISIBLE : View.INVISIBLE);
             v.setViewVisibility(R.id.play, barras ? View.VISIBLE : View.GONE);

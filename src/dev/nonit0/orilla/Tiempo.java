@@ -22,7 +22,7 @@ final class Tiempo {
 
     static boolean caducado(Context c, int s, long caduca) {
         long edad = System.currentTimeMillis() - prefs(c, s).getLong("bajado", 0);
-        return edad > caduca || edad < 0 || prefs(c, s).getInt("esquema", 0) != ESQUEMA;
+        return edad > caduca || edad < 0 || prefs(c, s).getInt("esquema", 0) != ESQUEMA || !prefs(c, s).contains("paraje");
     }
 
     static SharedPreferences prefs(Context c, int s) { return c.getSharedPreferences(s == 0 ? "orilla" : "sitio" + s, Context.MODE_PRIVATE); }
@@ -32,7 +32,7 @@ final class Tiempo {
         prefs(c, s).edit().putString("lugar", nombre)
             .putString("lat", dosCifras(lat))
             .putString("lon", dosCifras(lon))
-            .remove("datos").remove("aire").remove("bajado").remove("elegida").commit();
+            .remove("datos").remove("paraje").remove("aire").remove("bajado").remove("elegida").commit();
     }
 
     private static String dosCifras(double g) { return String.format(Locale.ROOT, "%.2f", g); }
@@ -77,10 +77,60 @@ final class Tiempo {
             SharedPreferences.Editor e = p.edit().putString("datos", t).putLong("bajado", System.currentTimeMillis()).putInt("esquema", ESQUEMA);
             if (aire != null) e.putString("aire", aire);
             e.commit();
+            if (!p.contains("paraje")) averigua(p, lat, lon);
             return true;
         } catch (IOException | JSONException e) {
             return false;
         }
+    }
+
+    // ---------- el paisaje del sitio ----------
+    /** El elegido a mano o, si no, el que le pega al sitio. */
+    static int paisaje(Context c, int s) { int p = aMano(c, s); return p >= 0 ? p : automatico(c, s); }
+    static int automatico(Context c, int s) { return prefs(c, s).getInt("paraje", Paraje.LAGO); }
+    /** Elegido en los ajustes, o -1 si es el automático. */
+    static int aMano(Context c, int s) { return prefs(c, s).getInt("paisaje", -1); }
+    static void ponPaisaje(Context c, int s, int p) { prefs(c, s).edit().putInt("paisaje", p).commit(); }
+
+    /** Mira una vez por sitio cómo es: mar y montañas cerca, habitantes y lluvia. Si algo falla, se intenta en la próxima descarga. */
+    private static void averigua(SharedPreferences p, String lat, String lon) {
+        double la = Double.parseDouble(lat), lo = Double.parseDouble(lon), ancho = Math.max(.05, Math.cos(Math.toRadians(la)));
+        StringBuilder las = new StringBuilder(lat), los = new StringBuilder(lon);
+        for (int km : new int[]{3, 7, 12}) for (int i = 0; i < 8; i++) {
+            double a = i * Math.PI / 4, x = lo + km / 111.2 / ancho * Math.sin(a);
+            las.append(',').append(String.format(Locale.ROOT, "%.3f", Math.max(-90, Math.min(90, la + km / 111.2 * Math.cos(a)))));
+            los.append(',').append(String.format(Locale.ROOT, "%.3f", x > 180 ? x - 360 : x < -180 ? x + 360 : x));
+        }
+        try {
+            JSONArray e = new JSONObject(baja("https://api.open-meteo.com/v1/elevation?latitude=" + las + "&longitude=" + los)).getJSONArray("elevation");
+            double[] alturas = new double[e.length()];
+            for (int i = 0; i < alturas.length; i++) alturas[i] = e.optDouble(i);
+            double gente = habitantes(p.getString("lugar", "Madrid"), la, lo);
+            int r = Paraje.de(alturas, gente, Double.NaN);
+            if (r != Paraje.COSTA && r != Paraje.CIUDAD) {
+                int ano = Calendar.getInstance().get(Calendar.YEAR) - 1;
+                JSONArray d = new JSONObject(baja("https://archive-api.open-meteo.com/v1/archive?latitude=" + lat + "&longitude=" + lon
+                    + "&start_date=" + ano + "-01-01&end_date=" + ano + "-12-31&daily=precipitation_sum&timezone=UTC")).getJSONObject("daily").getJSONArray("precipitation_sum");
+                double mm = 0;
+                int dias = 0;
+                for (int i = 0; i < d.length(); i++) if (!d.isNull(i)) { mm += d.optDouble(i); dias++; }
+                r = Paraje.de(alturas, gente, dias < 300 ? Double.NaN : mm);
+            }
+            if (lat.equals(p.getString("lat", "40.42")) && lon.equals(p.getString("lon", "-3.70"))) p.edit().putInt("paraje", r).commit();
+        } catch (IOException | JSONException e) { /* sigue el de antes */ }
+    }
+    /** Habitantes del sitio con ese nombre que esté al lado, o NaN. */
+    private static double habitantes(String nombre, double la, double lo) throws IOException, JSONException {
+        JSONArray r = new JSONObject(baja("https://geocoding-api.open-meteo.com/v1/search?count=10&language=" + Idioma.codigo() + "&name=" + android.net.Uri.encode(nombre))).optJSONArray("results");
+        double mejor = Double.NaN;
+        for (int i = 0; r != null && i < r.length(); i++) {
+            JSONObject x = r.getJSONObject(i);
+            double n = x.optDouble("population");
+            float[] m = new float[1];
+            android.location.Location.distanceBetween(la, lo, x.getDouble("latitude"), x.getDouble("longitude"), m);
+            if (m[0] < 20_000 && !(n <= mejor) && !Double.isNaN(n)) mejor = n;
+        }
+        return mejor;
     }
 
     /** Previsión guardada, ya leída. */
@@ -154,7 +204,44 @@ final class Tiempo {
         }
     }
 
+    // Los datos se guardan siempre en Celsius; solo cambia lo que se enseña
+    private static volatile boolean fahrenheit;
+    /** Lo elegido en los ajustes o, si no se ha tocado, lo habitual en el país del móvil. */
+    static boolean enFahrenheit(Context c) {
+        Locale l = Locale.getDefault();
+        String mu = l.getUnicodeLocaleType("mu");     // preferencia de temperatura de Android 14
+        boolean suyo = mu != null ? mu.startsWith("fahr") : "US PR GU VI AS MP UM LR BS BZ KY PW FM MH".contains(l.getCountry()) && !l.getCountry().isEmpty();
+        return fahrenheit = c.getSharedPreferences("sitios", Context.MODE_PRIVATE).getBoolean("fahrenheit", suyo);
+    }
+    static void ponFahrenheit(Context c, boolean si) {
+        c.getSharedPreferences("sitios", Context.MODE_PRIVATE).edit().putBoolean("fahrenheit", si).commit();
+        fahrenheit = si;
+    }
+    static long grados(double celsius) { return Math.round(fahrenheit ? celsius * 1.8 + 32 : celsius); }
+
+    // Lo mismo con el viento y las distancias: se guardan en kilómetros
+    private static volatile boolean millas;
+    static boolean enMillas(Context c) {
+        String p = Locale.getDefault().getCountry();
+        boolean suyo = !p.isEmpty() && "US PR GU VI AS MP UM GB LR".contains(p);
+        return millas = c.getSharedPreferences("sitios", Context.MODE_PRIVATE).getBoolean("millas", suyo);
+    }
+    static void ponMillas(Context c, boolean si) {
+        c.getSharedPreferences("sitios", Context.MODE_PRIVATE).edit().putBoolean("millas", si).commit();
+        millas = si;
+    }
+    private static double enSuUnidad(double km) { return millas ? km / 1.609344 : km; }
+    static String viento(double kmh) { return Math.round(enSuUnidad(kmh)) + (millas ? " mph" : " km/h"); }
+    static String racha(double kmh) { return String.valueOf(Math.round(enSuUnidad(kmh))); }
+    static String distancia(double km) {
+        double v = enSuUnidad(km);
+        if (!millas) return v < 1 ? Math.round(v * 1000) + " m" : Math.round(v) + " km";
+        return (v < 1 ? String.format(Locale.ROOT, "%.1f", v).replace(".", Idioma.t(",", ".")) : String.valueOf(Math.round(v))) + " mi";
+    }
+
     static Datos datos(Context c, int s) {
+        enFahrenheit(c);
+        enMillas(c);
         try { return new Datos(prefs(c, s)); } catch (JSONException | RuntimeException e) { return null; }
     }
 
@@ -190,6 +277,8 @@ final class Tiempo {
         Foto f = new Foto();
         f.lugar = lugar(c, sitio);
         Escena.Estado e = f.estado;
+        e.paisaje = paisaje(c, sitio);
+        e.tropical = Math.abs(Double.parseDouble(prefs(c, sitio).getString("lat", "40.42"))) < 30;
         if (o == null || !o.vale(dia)) {
             // Sin datos: paisaje según el reloj del móvil y aviso
             e.hayDatos = false;
@@ -217,7 +306,7 @@ final class Tiempo {
         if (presente && o.ya != null && Math.abs(ahora - o.ya.optLong("time") * 1000) < HORA) {
             grados = o.ya.optDouble("temperature_2m", grados); codigo = o.ya.optInt("weather_code", codigo);
         }
-        e.grados = (int) Math.round(grados);
+        e.grados = (int) grados(grados);
         e.cielo = Escena.cieloDe(codigo);
         e.fase = Astro.fase(momento);
         long s = o.sale(dia), q = o.pone(dia);

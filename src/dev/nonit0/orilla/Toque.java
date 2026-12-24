@@ -19,7 +19,7 @@ public class Toque extends BroadcastReceiver {
         if (h == PUESTO) {
             // El widget que se ha puesto desde la app, con el sitio elegido allí
             int w = i.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0);
-            if (w != 0) Sitio.ponWidget(c, w, s);
+            if (w != 0) { Sitio.ponWidget(c, w, s); Sitio.mira(c, s); }
             Widget.aparte(this, c, true);
             return;
         }

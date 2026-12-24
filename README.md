@@ -2,7 +2,7 @@
 
 ![Doce vistas del widget: amanecer, día, atardecer, noche, lluvia, niebla, nieve y tormenta](vista.png)
 
-Widget de Android con el tiempo en pixel art: un lago que cambia según la hora, el cielo y la fase de la luna. Datos de Open-Meteo, sin clave ni IA.
+Widget de Android con el tiempo en pixel art: un paisaje que cambia según la hora, el cielo y la fase de la luna. Datos de Open-Meteo, sin clave ni IA.
 
 <img src="app.png" width="300" alt="La app: el lago a la hora elegida, las horas del día y un consejo de abrigo">
 
@@ -14,9 +14,15 @@ Descarga `orilla.apk` desde [Releases](https://github.com/Nonit0/orilla/releases
 - Play Protect puede ofrecer analizarla, porque no está en Google Play. Acepta el análisis y sigue.
 - La app no lleva anuncios ni cuentas. La ubicación aproximada es opcional y solo se pide al pulsar «Usar mi ubicación».
 
-En el widget, el paisaje abre la app, cada barra enseña su hora y el triángulo recorre el día entero. Sin elegir ciudad sale Madrid.
+En el widget, el paisaje abre la app, cada barra enseña su hora y el triángulo recorre el día entero. Sin elegir ciudad sale Madrid. Hay tres tamaños, 2×2, 4×2 y 4×4, y los tres se pueden estirar. El de 2×2 va sin barras. La hora del widget es la del móvil, en 12 o 24 horas según lo tengas puesto.
 
-Puedes guardar hasta ocho sitios. En la app se pasa de uno a otro deslizando el paisaje; pasado el último sale un «+» para añadir otro. Cada widget puede enseñar uno distinto. Al tocar el nombre de la ciudad se ven todos juntos.
+Las temperaturas salen en °C o en °F y el viento en km/h o en mph según el país del móvil; se cambia en «Sitios y ajustes».
+
+Hay cinco paisajes: lago, costa, ciudad, prado y desierto. En la ciudad pasan coches y gente, en el prado pasta una cabra y por el desierto cruzan camellos. Cada sitio coge el suyo según tenga cerca mar o montañas, cuánta gente viva y lo que llueva; en «Sitios y ajustes» se puede poner otro a mano.
+
+El sitio que añades con «Usar mi ubicación» va contigo: al abrir la app, si te has movido más de 6 km, cambia al lugar nuevo y a su paisaje.
+
+Puedes guardar hasta ocho sitios. En la app se pasa de uno a otro deslizando el paisaje; pasado el último sale un «+» para añadir otro. Cada widget puede enseñar uno distinto. Al deslizar a otro sitio en la app cambia el widget desde el que se abrió, o el único que haya. Al tocar el nombre de la ciudad se ven todos juntos.
 
 La app y el widget salen en el idioma del móvil: castellano o, con cualquier otro, inglés. Con el móvil en catalán, gallego, euskera o asturiano salen en castellano.
 
@@ -27,7 +33,7 @@ Al abrir la app, si hay versión nueva sale una ventana con un botón para actua
 ## Compilar
 
 - `./construir.sh` genera `build/orilla.apk` (sin Gradle; usa el SDK de `~/Android/Sdk`).
-- `Escena.java` dibuja el paisaje en Java puro. `java -cp build/pc Vista build/vista.png` saca una hoja con todos los cielos, sin emulador.
+- `Escena.java` dibuja el lago y lo común a todos, y `Paraje.java` los otros cuatro paisajes, en Java puro. `java -cp build/pc Parajes build/parajes.png` los saca todos. `java -cp build/pc Vista build/vista.png` saca una hoja con todos los cielos, sin emulador.
 - `Tiempo.java` baja y lee los datos; `Tarea.java` actualiza cada media hora; `Toque.java` responde a los toques; `Version.java` busca e instala versiones nuevas.
 - Para publicar: subir `versionCode` y `versionName`, y crear un release `vX.Y` con el archivo `orilla.apk`. La app lee el número de la etiqueta.
 - `clave.jks` y `clave.pass` no van al repo. Sin ellas no se puede actualizar la app instalada: hay que guardarlas.

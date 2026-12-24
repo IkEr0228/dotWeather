@@ -44,7 +44,13 @@ final class Paisaje extends View {
     private float x0, y0;
     private boolean arrastra, enBarras;
     private final Runnable late = new Runnable() {
-        @Override public void run() { paso++; invalidate(); postDelayed(this, 420); }
+        @Override public void run() {
+            // Con gente, coches o animales se repinta más a menudo; el resto sigue a su ritmo
+            int va = (int) (android.os.SystemClock.uptimeMillis() / 420);
+            boolean mueve = esc != null && !Paraje.vivos(esc, 0).isEmpty();
+            if (mueve || va != paso) { paso = va; invalidate(); }
+            postDelayed(this, mueve ? 90 : 420);
+        }
     };
 
     Paisaje(Context c, Oyente o) { super(c); oyente = o; setFocusable(true); sinFiltro.setFilterBitmap(false); }
@@ -57,13 +63,14 @@ final class Paisaje extends View {
         Escena.Estado luz = foto.estado;
         for (int k = 0; k < 2; k++) {
             int cual = k, s = lado[k];
-            String c = s + " " + w + " " + h + " " + t + " " + (s == MAS ? Escena.paleta(luz) : System.currentTimeMillis() / (10 * Tiempo.MINUTO));
+            String c = s + " " + (s == MAS ? 0 : Tiempo.paisaje(getContext(), s)) + " " + w + " " + h + " " + t + " " + (s == MAS ? Escena.paleta(luz) : System.currentTimeMillis() / (10 * Tiempo.MINUTO));
             if (c.equals(clave[k])) continue;
             clave[k] = c; hojas[k] = null;
             taller.execute(() -> {
                 Hoja n = new Hoja();
                 n.foto = s == MAS ? Tiempo.fotoMas(luz) : ahora(s);
                 n.esc = new Escena(w, h, n.foto.estado, t);
+                n.esc.vivo = true;
                 n.foto0 = Bitmap.createBitmap(n.esc.pinta(0), w, h, Bitmap.Config.ARGB_8888);
                 post(() -> { if (c.equals(clave[cual])) { hojas[cual] = n; if (corre != 0) invalidate(); } });
             });
@@ -100,7 +107,7 @@ final class Paisaje extends View {
     void cierra() { taller.shutdownNow(); }
     void pon(Tiempo.Foto f, int techoPx) {
         foto = f; techo = (techoPx + Pixel.s - 1) / Pixel.s;
-        setContentDescription((f.estado.hayDatos ? f.reloj + ", " + f.estado.grados + " grados, " : "") + f.texto);
+        setContentDescription((f.estado.hayDatos ? f.reloj + ", " + f.estado.grados + Idioma.t(" grados, ", " degrees, ") : "") + f.texto);
         encarga();
     }
     @Override protected void onSizeChanged(int a, int b, int c, int d) { encarga(); pintaLados(); }
@@ -113,6 +120,7 @@ final class Paisaje extends View {
         taller.execute(() -> {
             if (mio != pedido) return;     // ya hay otro más nuevo esperando
             Escena e = new Escena(w, h, f.estado, t);
+            e.vivo = true;
             Bitmap[] b = new Bitmap[Escena.FOTOGRAMAS];
             for (int n = 0; n < b.length; n++) {
                 if (n > 0 && mio != pedido) return;
@@ -139,6 +147,7 @@ final class Paisaje extends View {
         c.drawColor(0xff000000 | e.pal[0]);
         destino.set(0, 0, e.w * s, e.h * s);
         c.drawBitmap(b, null, destino, sinFiltro);
+        for (Paraje.Vivo v : Paraje.vivos(e, android.os.SystemClock.uptimeMillis() / 1000.0)) Pintor.pega(c, v.c, e.pal, v.x, v.y, s);
         Pintor.textos(getContext(), c, e, f, s, e.h * s);
         c.restoreToCount(i);
     }

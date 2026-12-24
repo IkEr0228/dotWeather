@@ -27,6 +27,10 @@ public class Inicio extends Activity {
     private final Handler hilo = new Handler(Looper.getMainLooper());
     private Tiempo.Datos o;
     private int sitio;
+    /** Widget desde el que se ha abierto la app, o 0. */
+    private int deWidget;
+    /** Se ha salido a los ajustes y se vuelve. */
+    private boolean vuelve;
     /** Se está en la pantalla del «+», que va detrás del último sitio y delante del primero. */
     private boolean enMas;
     private List<Integer> sitios;
@@ -73,7 +77,7 @@ public class Inicio extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        if (b != null) { dia = b.getInt("dia", -1); minuto = b.getInt("minuto", -1); enMas = b.getBoolean("mas"); }
+        if (b != null) { dia = b.getInt("dia", -1); minuto = b.getInt("minuto", -1); enMas = b.getBoolean("mas"); deWidget = b.getInt("widget"); }
         if (b == null) delWidget(getIntent());
         sitios = Sitio.todos(this);
         sitio = Sitio.visto(this);
@@ -125,14 +129,18 @@ public class Inicio extends Activity {
         o = Tiempo.datos(this, sitio);
         pinta();
     }
-    private void delWidget(Intent i) { if (i.hasExtra("sitio")) Sitio.mira(this, i.getIntExtra("sitio", 0)); }
+    private void delWidget(Intent i) {
+        deWidget = i.getIntExtra("widget", 0);
+        if (i.hasExtra("sitio")) Sitio.mira(this, i.getIntExtra("sitio", 0));
+    }
 
-    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putInt("dia", dia); b.putInt("minuto", minuto); b.putBoolean("mas", enMas); }
+    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putInt("dia", dia); b.putInt("minuto", minuto); b.putBoolean("mas", enMas); b.putInt("widget", deWidget); }
     @Override protected void onActivityResult(int q, int r, Intent i) { if (r == RESULT_OK) { enMas = false; dia = minuto = -1; sc.scrollTo(0, 0); } }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); delWidget(i); para(); enMas = false; dia = minuto = -1; sc.scrollTo(0, 0); }
     @Override protected void onResume() {
         super.onResume();
         visible = true;
+        vuelve = false;
         sitios = Sitio.todos(this);
         if (!cabeMas()) enMas = false;
         if (sitio != Sitio.visto(this)) { enMas = false; sitio = Sitio.visto(this); dia = minuto = -1; sc.scrollTo(0, 0); }
@@ -142,12 +150,17 @@ public class Inicio extends Activity {
         paisaje.anima(true);
         hilo.post(late);
         actualiza(10 * Tiempo.MINUTO);
+        new Thread(() -> {
+            if (!Sitio.sigueme(getApplicationContext())) return;
+            int s = Sitio.aqui(this);
+            runOnUiThread(() -> { if (visible && sitio == s) { o = null; dia = minuto = -1; diaPintado = -9; bajando = -1; pinta(); actualiza(0); } });
+        }).start();
         Version.oyente = this::pintaNueva;
         pintaNueva();
         if (Version.tocaMirar(this)) new Thread(() -> { Version.mira(getApplicationContext()); runOnUiThread(this::pintaNueva); }).start();
     }
     @Override protected void onStart() { super.onStart(); Version.delante++; }
-    @Override protected void onStop() { super.onStop(); Version.delante--; }
+    @Override protected void onStop() { super.onStop(); Version.delante--; if (!vuelve && !isChangingConfigurations()) deWidget = 0; }
 
     private void pintaNueva() {
         String v = Version.nueva(this);
@@ -204,6 +217,9 @@ public class Inicio extends Activity {
     @Override protected void onPause() {
         super.onPause();
         visible = false;
+        android.content.Context c = getApplicationContext();
+        int w = deWidget, s = sitio;
+        if (sitios.contains(s)) new Thread(() -> Widget.sigue(c, w, s)).start();
         Version.oyente = null;
         para();
         hilo.removeCallbacks(late);
@@ -317,7 +333,7 @@ public class Inicio extends Activity {
 
         mas = new LinearLayout(this);
         mas.setOrientation(LinearLayout.VERTICAL);
-        TextView mt = Pixel.texto(this, Idioma.t("Busca una ciudad o un pueblo y tendrá aquí su propio lago.", "Search for a city or town and it will have its own lake here."), 20, Pixel.CLARO);
+        TextView mt = Pixel.texto(this, Idioma.t("Busca una ciudad o un pueblo y tendrá aquí su propio paisaje.", "Search for a city or town and it will have its own landscape here."), 20, Pixel.CLARO);
         mas.addView(mt);
         mas.addView(Pixel.boton(this, Idioma.t("Buscar un sitio", "Find a place"), true, v -> anade()), mide(14));
         mas.addView(new Pixel.Dibu(this, w -> Dibujo.huecos(w == 0 ? 60 : w)), mide(20));
@@ -575,7 +591,7 @@ public class Inicio extends Activity {
         double uv = o.v("uv_index", i), hum = o.v("relative_humidity_2m", i), roc = o.v("dew_point_2m", i), vi = o.v("wind_speed_10m", i),
             ra = o.v("wind_gusts_10m", i), di = o.v("wind_direction_10m", i), pr = o.v("pressure_msl", i), pa = o.v("pressure_msl", i - 3), km = o.v("visibility", i) / 1000,
             aqi = o.aire("european_aqi", momento), p25 = o.aire("pm2_5", momento), p10 = o.aire("pm10", momento);
-        medida(0, vi, Idioma.t("Viento ", "Wind ") + Math.round(vi) + " km/h", rumbo(di) + Idioma.t(". Rachas de ", ". Gusts of ") + Math.round(ra), w -> Dibujo.brujula((float) di + 180));
+        medida(0, vi, Idioma.t("Viento ", "Wind ") + Tiempo.viento(vi), rumbo(di) + Idioma.t(". Rachas de ", ". Gusts of ") + Tiempo.racha(ra), w -> Dibujo.brujula((float) di + 180));
         medida(1, hum, Idioma.t("Humedad ", "Humidity ") + Math.round(hum) + " %", Idioma.t("Rocío a ", "Dew point ") + grados(roc), w -> Dibujo.tarro((float) hum / 100, latido));
         int u = (int) Math.round(uv);
         medida(2, uv, "UV " + u + ", " + (u < 3 ? Idioma.t("bajo", "low") : u < 6 ? Idioma.t("moderado", "moderate") : u < 8 ? Idioma.t("alto", "high") : u < 11 ? Idioma.t("muy alto", "very high") : Idioma.t("extremo", "extreme")),
@@ -585,7 +601,7 @@ public class Inicio extends Activity {
         medida(3, aqi, Idioma.t("Aire ", "Air: ") + nombres[na], Idioma.t("PM2,5: ", "PM2.5: ") + Math.round(p25) + ", PM10: " + Math.round(p10), w -> Dibujo.escalera(6, na));
         double dif = pr - pa;
         medida(4, pr, Math.round(pr) + " hPa", Double.isNaN(dif) || Math.abs(dif) < 1 ? Idioma.t("Presión estable", "Pressure steady") : dif > 0 ? Idioma.t("Presión subiendo", "Pressure rising") : Idioma.t("Presión bajando", "Pressure falling"), w -> Dibujo.barometro((float) (pr - 980) / 65));
-        medida(5, km, Idioma.t("Se ve a ", "Visible to ") + (km < 1 ? Math.round(km * 1000) + " m" : Math.round(km) + " km"), km >= 20 ? Idioma.t("Hasta la sierra", "All the way to the hills") : km >= 8 ? Idioma.t("Algo de bruma", "A bit of haze") : km >= 2 ? Idioma.t("Poca visibilidad", "Poor visibility") : Idioma.t("Niebla cerrada", "Thick fog"), w -> Dibujo.sierras(km));
+        medida(5, km, Idioma.t("Se ve a ", "Visible to ") + Tiempo.distancia(km), km >= 20 ? Idioma.t("Hasta la sierra", "All the way to the hills") : km >= 8 ? Idioma.t("Algo de bruma", "A bit of haze") : km >= 2 ? Idioma.t("Poca visibilidad", "Poor visibility") : Idioma.t("Niebla cerrada", "Thick fog"), w -> Dibujo.sierras(km));
     }
     private void medida(int i, double v, String t, String d, Pixel.Fuente f) {
         boolean hay = !Double.isNaN(v);
@@ -596,7 +612,7 @@ public class Inicio extends Activity {
     }
 
     // ---------- textos ----------
-    private static String grados(double g) { return Double.isNaN(g) ? "–" : Math.round(g) + "°"; }
+    private static String grados(double g) { return Double.isNaN(g) ? "–" : Tiempo.grados(g) + "°"; }
     private static String linea(String s) { return s.isEmpty() ? "" : "\n" + s; }
     /** La luna está calculada con unos minutos de error: se da de 5 en 5. */
     private String redondo(long ms) { return Tiempo.reloj((ms + 150_000) / 300_000 * 300_000, o.zona); }
@@ -611,8 +627,8 @@ public class Inicio extends Activity {
     }
 
     // ---------- piezas ----------
-    private void ciudad() { startActivityForResult(new Intent(this, Ajustes.class), 1); }
-    private void anade() { startActivityForResult(new Intent(this, Ajustes.class).putExtra("buscar", true), 1); }
+    private void ciudad() { vuelve = true; startActivityForResult(new Intent(this, Ajustes.class), 1); }
+    private void anade() { vuelve = true; startActivityForResult(new Intent(this, Ajustes.class).putExtra("buscar", true), 1); }
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
     private int columna(int celdas) { return celdas * Pixel.s; }
     private LinearLayout.LayoutParams mide(int arriba) { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.topMargin = dp(arriba); return p; }
