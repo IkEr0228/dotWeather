@@ -1,4 +1,4 @@
-package dev.nonit0.orilla;
+package dev.iker.dotweather;
 
 /** Posición aproximada de la luna (unos minutos de error): fase, salida y puesta. */
 public final class Astro {

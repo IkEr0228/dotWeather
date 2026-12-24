@@ -1,6 +1,6 @@
-package dev.nonit0.orilla;
+package dev.iker.dotweather;
 
-/** Lo que dice el gato: qué ponerse a esa hora y cuál es el mejor rato del día para salir. */
+/** Recomendación de abrigo y mejor tramo del día para salir. */
 final class Consejo {
     int cosa = Dibujo.NADA;
     boolean duerme;
@@ -59,7 +59,7 @@ final class Consejo {
         if (nieve != null) return nieve;
         if (lluvia != null) return lluvia;
         double aqi = o.aire("european_aqi", ahora);
-        return aqi > 60 ? new Aviso(Idioma.t("Ahora mismo el aire es malo.", "Air quality is poor right now."), w -> Dibujo.escalera(6, aqi <= 80 ? 4 : aqi <= 100 ? 5 : 6)) : null;
+        return aqi > 60 ? new Aviso(Idioma.t("Ahora mismo el aire es malo", "Air quality is poor right now"), w -> Dibujo.aireAviso(aqi <= 80 ? 4 : aqi <= 100 ? 5 : 6)) : null;
     }
 
     /** Las tres horas seguidas de luz con mejor temperatura, menos lluvia y menos viento. */

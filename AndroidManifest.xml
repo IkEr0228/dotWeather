@@ -1,11 +1,9 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.nonit0.orilla" android:versionCode="14" android:versionName="2.2">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.iker.dotweather" android:versionCode="15" android:versionName="1.0.0">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
   <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
-  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
-  <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>
   <application android:label="@string/app" android:icon="@drawable/icono" android:theme="@style/Tema" android:allowBackup="false" android:usesCleartextTraffic="false">
     <activity android:name=".Inicio" android:exported="true" android:launchMode="singleTop">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
@@ -13,15 +11,15 @@
     <activity android:name=".Ajustes" android:exported="true" android:windowSoftInputMode="adjustResize">
       <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/></intent-filter>
     </activity>
-    <receiver android:name=".Widget" android:exported="true" android:label="Orilla 4×4">
+    <receiver android:name=".Widget" android:exported="true" android:label="dotWeather 4×4">
       <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget"/>
     </receiver>
-    <receiver android:name=".Widget$Ancho" android:exported="true" android:label="Orilla 4×2">
+    <receiver android:name=".Widget$Ancho" android:exported="true" android:label="dotWeather 4×2">
       <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_ancho"/>
     </receiver>
-    <receiver android:name=".Widget$Chico" android:exported="true" android:label="Orilla 2×2">
+    <receiver android:name=".Widget$Chico" android:exported="true" android:label="dotWeather 2×2">
       <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_chico"/>
     </receiver>

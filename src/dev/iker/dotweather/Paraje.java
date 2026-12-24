@@ -1,4 +1,4 @@
-package dev.nonit0.orilla;
+package dev.iker.dotweather;
 
 /** Los paisajes que no son el lago: costa, ciudad, prado y desierto. Comparten con él cielo y textos; el agua, solo la costa. Java puro. */
 final class Paraje {
@@ -178,7 +178,7 @@ final class Paraje {
         if (tipo == 1 || tipo == 3) {
             int pie = y0 - (tipo == 3 ? m * 2 : 0);
             s.rect(cx, pie - 8, 1, 8, 1.1f * s.k);
-            if (luces(s) && (n + i) % 4 < 2) s.fija(cx, pie - 9, Escena.ROJO);
+            if (luces(s) && (n + i) % 4 < 2) s.fija(cx, pie - 9, Escena.ACENTO);
         }
     }
     private static void bloque(Escena s, int x, int alto, int an, float v, int i, boolean tejado) {

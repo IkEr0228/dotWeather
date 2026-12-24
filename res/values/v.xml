@@ -1,13 +1,14 @@
 <resources>
-  <string name="app">Orilla</string>
-  <string name="desc">The weather in a pixel art landscape</string>
+  <string name="app">dotWeather</string>
+  <string name="desc">The weather in a dot-matrix landscape</string>
   <string name="pase">Play the whole day</string>
-  <color name="fondo">#0f3046</color>
+  <color name="fondo">#000000</color>
   <style name="Tema" parent="@android:style/Theme.Material.NoActionBar">
     <item name="android:windowBackground">@color/fondo</item>
     <item name="android:statusBarColor">@android:color/transparent</item>
     <item name="android:navigationBarColor">@android:color/transparent</item>
-    <item name="android:fontFamily">@font/pixel</item>
-    <item name="android:colorAccent">#fff3d6</item>
+    <item name="android:windowLightStatusBar">false</item>
+    <item name="android:fontFamily">@font/space_grotesk</item>
+    <item name="android:colorAccent">#D71921</item>
   </style>
 </resources>

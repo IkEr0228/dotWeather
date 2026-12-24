@@ -1,4 +1,4 @@
-package dev.nonit0.orilla;
+package dev.iker.dotweather;
 
 import android.content.Context;
 import android.location.Address;

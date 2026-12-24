@@ -1,4 +1,6 @@
-Copyright 2023 The Soft Type Project Authors (https://github.com/scfried/soft-type-jersey)
+Copyright 2024 The Doto Project Authors (https://github.com/oliverlalan/Doto)
+Copyright 2016 The Space Mono Project Authors (https://github.com/googlefonts/spacemono)
+Copyright 2016 Google Inc. & Colophon Foundry. Copyright 2017 Florian Karsten (https://github.com/floriankarsten/space-grotesk)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

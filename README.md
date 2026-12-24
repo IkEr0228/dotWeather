@@ -1,72 +1,88 @@
-# Orilla
+# dotWeather
 
-![Doce vistas del widget: amanecer, día, atardecer, noche, lluvia, niebla, nieve y tormenta](vista.png)
+**English** · [Русский](README.ru.md)
 
-Widget de Android con el tiempo en pixel art: un paisaje que cambia según la hora, el cielo y la fase de la luna. Datos de Open-Meteo, sin clave ni IA.
+OLED dark Android weather app and home-screen widgets inspired by **Nothing OS** and the Glyph Matrix. Five living dot-matrix landscapes that shift with time of day, weather, and moon phase — powered by Open-Meteo, written in pure Java with **zero Gradle**, **zero third-party dependencies**, and an APK under **300 KB**.
 
-Hay cinco paisajes: lago, costa, ciudad, prado y desierto. Cada sitio coge el suyo, y se puede cambiar a mano.
+![Twelve Glyph-Matrix weather and sky states: sunrise, day, sunset, night, rain, fog, snow, and storm](vista.png)
 
-![Los cinco paisajes de día, al atardecer, de noche, con lluvia y con nieve](parajes.png)
+## App
 
-El widget va en tres tamaños y lleva la hora del móvil.
+Tap any widget to open the full app with an interactive 24-hour LED scrubber, hourly forecast, weekly range, sun & moon trajectory, clothing advice, and six dot-matrix atmospheric telemetry gauges.
 
-![Los tres tamaños del widget: 2×2 y 4×4 con la ciudad, 4×2 con el desierto](widgets.png)
-
-Al tocarlo se abre la app, con el día por horas y un consejo de abrigo.
-
-<p>
-<img src="app.png" width="24%" alt="La app en Cádiz al atardecer, con el lago">
-<img src="app-ciudad.png" width="24%" alt="La app en Madrid, con la ciudad">
-<img src="app-desierto.png" width="24%" alt="La app en Merzouga, con el desierto">
-<img src="app-prado.png" width="24%" alt="La app en Madrid con el prado, elegido a mano">
+<p align="center">
+  <img src="app-home.png" width="24%" alt="dotWeather main screen with Glyph-Matrix cityscape, Doto temperature, 24h LED scrubber, and hourly strip">
+  <img src="app-week.png" width="24%" alt="Weekly forecast and dotted solar trajectory with moon phase">
+  <img src="app-telemetry.png" width="24%" alt="2x3 dot-matrix telemetry gauges: wind compass, humidity, UV, air quality, barometer, visibility">
+  <img src="app-settings.png" width="24%" alt="Settings screen with six Glyph-Matrix landscape thumbnails, widget size selector, and unit switches">
 </p>
 
-## Instalar
+## Widgets
 
-Descarga `orilla.apk` desde [Releases](https://github.com/Nonit0/orilla/releases/latest). Hace falta Android 8 o posterior.
+Three resizable home-screen widgets (**2×2**, **4×2**, and **4×4**) with pure `#000000` OLED cards, `1dp` `#2A2A2A` hairlines, native system clock, and interactive 24-hour LED bar scrubbing on the 4×4 size.
 
-- La primera vez, Android pide permiso para instalar apps desde el navegador.
-- Play Protect puede ofrecer analizarla, porque no está en Google Play. Acepta el análisis y sigue.
-- La app no lleva anuncios ni cuentas. La ubicación aproximada es opcional y solo se pide al pulsar «Usar mi ubicación».
+![dotWeather widgets in 2x2, 4x2, and 4x4 sizes](widgets.png)
 
-En el widget, el paisaje abre la app, cada barra enseña su hora y el triángulo recorre el día entero. Sin elegir ciudad sale Madrid. Hay tres tamaños, 2×2, 4×2 y 4×4, y los tres se pueden estirar. El de 2×2 va sin barras. La hora del widget es la del móvil.
+## Five Glyph-Matrix Landscapes
 
-Las temperaturas salen en °C o en °F y el viento en km/h o en mph según el país del móvil; se cambia en «Sitios y ajustes». Allí se elige también el reloj de 24 o 12 horas; sin tocar nada, el que tenga puesto el móvil.
+Lake, coast, city, meadow, and desert — chosen automatically from local terrain, sea proximity, population, and annual rainfall, or overridden manually in Settings.
 
-En la ciudad pasan coches y gente, en el prado pasta una cabra y por el desierto cruzan camellos. Cada sitio coge el suyo según tenga cerca mar o montañas, cuánta gente viva y lo que llueva; en «Sitios y ajustes» se puede poner otro a mano.
+![Five landscapes across day, sunset, night, rain, and snow in circular LED dot-matrix](parajes.png)
 
-El sitio que añades con «Usar mi ubicación» va contigo: al abrir la app, si te has movido más de 6 km, cambia al lugar nuevo y a su paisaje.
+## Hardware Instruments & Design System
 
-Puedes guardar hasta ocho sitios. En la app se pasa de uno a otro deslizando el paisaje; pasado el último sale un «+» para añadir otro. Cada widget puede enseñar uno distinto. Al deslizar a otro sitio en la app cambia el widget desde el que se abrió, o el único que haya. Al tocar el nombre de la ciudad se ven todos juntos, y ahí se les puede cambiar el nombre («Casa», «Trabajo»).
+Built around a strict Nothing OS Mono Dark OLED ramp (`#000000` · `#0E0E0E` · `#1A1A1A` · `#2A2A2A` · `#4A4A4A` · `#8C8C8C` · `#F2F2F2`) with **Nothing Red (`#D71921`)** reserved strictly for the single live indicator on screen (active hour, compass pointer, high UV / poor AQI warning, live solar position, active location).
 
-Si en las próximas doce horas viene tormenta, nieve, lluvia o viento fuerte, o si el aire está mal, la app lo dice encima del día por horas. Con «Compartir el tiempo» se manda en texto a la app que elijas.
+Typography uses OFL-licensed **Doto** (rounded dot-matrix figures), **Space Grotesk** (UI), and **Space Mono** (tabular timestamps and telemetry).
 
-La app y el widget salen en el idioma del móvil: castellano o, con cualquier otro, inglés. Con el móvil en catalán, gallego, euskera o asturiano salen en castellano.
+![Dot-matrix weather icons, advice pictograms, moon phases, solar curve, and atmospheric gauges](hoja.png)
 
-## Actualizar
+## Install
 
-Al abrir la app, si hay versión nueva sale una ventana con un botón para actualizar. Se puede dejar para luego o callar esa versión. Android pide confirmar la instalación y, la primera vez, dejar que Orilla instale apps. Con Android 12 o posterior también puede instalarla sola: se activa en Ajustes, «Instalarlas solas», y hay que permitir una vez que Orilla instale apps. Play Protect puede pedir analizarla la primera vez que ve una versión; si se rechaza, la app no insiste y deja el botón. Para saber si hay versión nueva pregunta a GitHub, como mucho una vez por hora y solo al abrirla, o una vez al día si se instala sola; no manda ningún dato tuyo. Quien tenga la 1.5 debe instalar la 1.5.1 a mano.
+Download `dotWeather.apk` from the [latest release](https://github.com/IkEr0228/dotWeather/releases/latest). Requires **Android 8.0 (API 26)** or newer.
 
-## Privacidad
+- Package ID is `dev.iker.dotweather` — it can be installed alongside the original Orilla app without conflict.
+- No accounts, no ads, no trackers, and no background auto-updater.
+- Approximate location permission is optional and requested only when tapping **Use location**.
 
-Orilla no tiene servidor propio, cuentas, anuncios ni estadísticas. Los sitios y los ajustes se guardan solo en el móvil. Por internet sale esto, siempre por HTTPS:
+## Privacy
 
-- A [Open-Meteo](https://open-meteo.com/en/terms): las coordenadas de cada sitio, redondeadas a dos decimales (alrededor de 1 km), para la previsión y el aire. La primera vez también las usa para la altura del terreno de alrededor y la lluvia del último año, y manda el nombre del sitio para saber cuánta gente vive allí. Al buscar una ciudad, manda lo que escribes. El nombre que le pongas tú a un sitio no sale del móvil.
-- Al servicio de mapas de Android (en la mayoría de móviles, el de Google): tu ubicación aproximada, solo si pulsas «Usar mi ubicación» o si ese sitio se mueve contigo, para saber cómo se llama el lugar.
-- A GitHub: la pregunta de si hay versión nueva y su descarga.
+`dotWeather` has no backend server, no analytics, and no telemetry. All saved places and settings stay on your device. Outgoing HTTPS requests go only to:
 
-Como en cualquier conexión, esos servicios ven la dirección IP del móvil.
+- **[Open-Meteo](https://open-meteo.com/en/terms)**: rounded coordinates (~1 km precision) for weather forecast, air quality (CAMS), elevation, and geocoding search. Custom place labels ("Home", "Work") never leave the device.
+- **Android Geocoder**: approximate coordinates only when using **Use location**, to resolve the city name.
 
-## Compilar
+## Build & Test
 
-- `./construir.sh` genera `build/orilla.apk` (sin Gradle; usa el SDK de `~/Android/Sdk`). Si no hay clave de firma, se para; `./construir.sh --clave-nueva` crea una para tus propias compilaciones, que no podrán actualizar la Orilla publicada.
-- `Escena.java` dibuja el lago y lo común a todos, y `Paraje.java` los otros cuatro paisajes, en Java puro. `java -cp build/pc Parajes build/parajes.png` los saca todos. `java -cp build/pc Vista build/vista.png` saca una hoja con todos los cielos, sin emulador.
-- `Tiempo.java` baja y lee los datos; `Tarea.java` actualiza cada media hora; `Toque.java` responde a los toques; `Version.java` busca e instala versiones nuevas.
-- Para publicar: subir `versionCode` y `versionName`, y crear un release `vX.Y` con el archivo `orilla.apk`. La app lee el número de la etiqueta.
-- `clave.jks` y `clave.pass` no van al repo. Sin ellas no se puede actualizar la app instalada: hay que guardarlas.
+No Gradle required — builds directly with JDK 11+ and Android SDK (`platforms/android-35`, `build-tools/36.1.0`, `zip`, `openssl`):
 
-## Licencia
+```bash
+# First time: generate a local release signing key (gitignored)
+./construir.sh --clave-nueva
 
-[MIT](LICENSE): puedes usar, cambiar y repartir el código, también en otro proyecto, siempre que conserves el aviso con el nombre de Nonit0. La letra es Soft Type y va aparte, con licencia OFL (`LICENCIA-FUENTE.txt`).
+# Subsequent builds -> build/dotWeather.apk
+./construir.sh
 
-Los avisos, cambiar el nombre de los sitios, compartir el tiempo y varias comprobaciones al actualizar salen de las ideas de [@Javi-Quevedo](https://github.com/Javi-Quevedo) en el [PR #1](https://github.com/Nonit0/orilla/pull/1).
+# Run the automated test suite (1,073 checks: OLED palettes, all landscapes, dot-matrix rasterizer, icons, WMO codes)
+java -Djava.awt.headless=true -cp build/pc Pruebas
+
+# Render PC preview sheets without an Android emulator
+java -Djava.awt.headless=true -cp build/pc Vista build/vista.png
+java -Djava.awt.headless=true -cp build/pc Parajes build/parajes.png
+java -Djava.awt.headless=true -cp build/pc Hoja build/hoja.png
+java -Djava.awt.headless=true -cp build/pc Widgets build/widgets.png
+```
+
+> Keep `clave.jks` and `clave.pass` backed up privately — Android requires the same signing key to install future updates in place.
+
+## Contributors & Credits
+
+- **[@IkEr0228](https://github.com/IkEr0228)** — creator and maintainer of the **dotWeather** fork (Nothing OS dark redesign, circular LED Glyph-Matrix renderer, hardware telemetry instruments, Doto/Space typography, icon & widget redesign, automated test suite).
+- **[@Nonit0](https://github.com/Nonit0)** — original author of [Orilla](https://github.com/Nonit0/orilla), the pure-Java weather engine and procedural landscapes this project is forked from.
+- **[@Javi-Quevedo](https://github.com/Javi-Quevedo)** — upstream contributor (weather alerts, place renaming, weather sharing in [Orilla PR #1](https://github.com/Nonit0/orilla/pull/1)).
+- **Visual inspiration & fonts**: [Nothing OS](https://nothing.tech), [glyph-rice](https://github.com/yasakei/glyph-rice) by [@Nebelung-cloud](https://github.com/Nebelung-cloud) / [@yasakei](https://github.com/yasakei), [Doto](https://github.com/oliverlalan/Doto), Space Grotesk, and Space Mono (OFL, see [LICENCIA-FUENTE.txt](LICENCIA-FUENTE.txt)).
+
+## License
+
+[MIT](LICENSE) — preserves the original copyright notice of Nonit0. Bundled fonts are licensed separately under the SIL Open Font License ([LICENCIA-FUENTE.txt](LICENCIA-FUENTE.txt)).
+Nothing, Nothing OS, and Glyph are trademarks of Nothing Technology Ltd; this is an independent fan project and is not affiliated with Nothing.
