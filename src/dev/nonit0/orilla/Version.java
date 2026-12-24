@@ -61,9 +61,20 @@ public class Version extends BroadcastReceiver {
     static boolean quiereSola(Context c) { return puedeSola() && prefs(c).getBoolean("sola", false); }
     static boolean sola(Context c) { return quiereSola(c) && permiso(c); }
 
+    /** Versión de la que ya se ha dicho «Ahora no» desde que se abrió la app. */
+    static String pospuesta;
+    /** Si al abrir la app hay que sacar la ventana. Si se va a instalar sola, no hace falta molestar. */
+    static boolean avisa(Context c) {
+        String v = nueva(c);
+        if (v == null || v.equals(pospuesta) || v.equals(prefs(c).getString("callada", ""))) return false;
+        return !sola(c) || v.equals(prefs(c).getString("fallida", ""));
+    }
+    static void calla(Context c) { prefs(c).edit().putString("callada", nueva(c)).commit(); }
+
+    /** Al abrir la app se mira como mucho una vez por hora. */
     static boolean tocaMirar(Context c) {
         long hace = System.currentTimeMillis() - prefs(c).getLong("mirado", 0);
-        return hace < 0 || hace > 12 * Tiempo.HORA;
+        return hace < 0 || hace > Tiempo.HORA;
     }
 
     /** Pregunta a GitHub cuál es la última versión. Usa la redirección de la web, que no tiene el límite por IP de la API. */
@@ -144,6 +155,8 @@ public class Version extends BroadcastReceiver {
 
     /** Resultado de la instalación, o aviso de que esta ya es la versión nueva. */
     @Override public void onReceive(Context c, Intent i) {
+        // Al cambiar el idioma del móvil, los widgets se repintan en el nuevo
+        if (Intent.ACTION_LOCALE_CHANGED.equals(i.getAction())) { Widget.aparte(this, c, false); return; }
         if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(i.getAction())) {
             Tarea.programaVersion(c);
             Widget.aparte(this, c, true);
@@ -163,9 +176,9 @@ public class Version extends BroadcastReceiver {
                 try { c.getPackageManager().getPackageInstaller().abandonSession(i.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)); }
                 catch (SecurityException x) { /* ya estaba cerrada */ }
             }
-        } else if (e == PackageInstaller.STATUS_FAILURE_STORAGE) error = "No hay sitio en el móvil para instalarla.";
-        else if (e == PackageInstaller.STATUS_FAILURE_ABORTED) error = "Instalación cancelada.";
-        else if (e != PackageInstaller.STATUS_SUCCESS) error = "Android no ha dejado instalarla.";
+        } else if (e == PackageInstaller.STATUS_FAILURE_STORAGE) error = Idioma.t("No hay sitio en el móvil para instalarla.", "Not enough space on the phone to install it.");
+        else if (e == PackageInstaller.STATUS_FAILURE_ABORTED) error = Idioma.t("Instalación cancelada.", "Installation cancelled.");
+        else if (e != PackageInstaller.STATUS_SUCCESS) error = Idioma.t("Android no ha dejado instalarla.", "Android did not allow the installation.");
         if (oyente != null) oyente.run();
     }
 }

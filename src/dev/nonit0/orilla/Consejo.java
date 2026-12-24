@@ -12,19 +12,19 @@ final class Consejo {
         double siente = o.v("apparent_temperature", i), llueve = o.v("precipitation_probability", i),
             racha = o.v("wind_gusts_10m", i), uv = o.v("uv_index", i);
         if (Double.isNaN(siente)) siente = o.v("temperature_2m", i);
-        if (cielo == Escena.TORMENTA) { c.titulo = "Mejor a cubierto"; c.cosa = Dibujo.PARAGUAS; }
-        else if (cielo == Escena.NIEVE) { c.titulo = "Botas y guantes"; c.cosa = Dibujo.GORRO; }
-        else if (cielo == Escena.LLUVIA || llueve >= 50) { c.titulo = "Coge el paraguas"; c.cosa = Dibujo.PARAGUAS; }
-        else if (racha >= 60) { c.titulo = "Sujeta bien el gorro"; c.cosa = Dibujo.GORRO; }
-        else if (siente < 4) { c.titulo = "Abrigo, gorro y bufanda"; c.cosa = Dibujo.GORRO; }
-        else if (siente < 11) { c.titulo = "Abrigo y bufanda"; c.cosa = Dibujo.BUFANDA; }
-        else if (siente < 17) c.titulo = "Con chaqueta vas bien";
-        else if (siente < 23) c.titulo = "Manga larga y poco más";
-        else if (siente < 31) { c.titulo = "Manga corta"; if (!noche) c.cosa = Dibujo.GAFAS; }
-        else { c.titulo = "Agua y sombra"; if (!noche) c.cosa = Dibujo.GAFAS; }
-        if (uv >= 6 && c.cosa != Dibujo.PARAGUAS) { c.titulo += ", y crema solar"; c.cosa = Dibujo.GAFAS; }
+        if (cielo == Escena.TORMENTA) { c.titulo = Idioma.t("Mejor a cubierto", "Better stay in"); c.cosa = Dibujo.PARAGUAS; }
+        else if (cielo == Escena.NIEVE) { c.titulo = Idioma.t("Botas y guantes", "Boots and gloves"); c.cosa = Dibujo.GORRO; }
+        else if (cielo == Escena.LLUVIA || llueve >= 50) { c.titulo = Idioma.t("Coge el paraguas", "Take an umbrella"); c.cosa = Dibujo.PARAGUAS; }
+        else if (racha >= 60) { c.titulo = Idioma.t("Sujeta bien el gorro", "Hold on to your hat"); c.cosa = Dibujo.GORRO; }
+        else if (siente < 4) { c.titulo = Idioma.t("Abrigo, gorro y bufanda", "Coat, hat and scarf"); c.cosa = Dibujo.GORRO; }
+        else if (siente < 11) { c.titulo = Idioma.t("Abrigo y bufanda", "Coat and scarf"); c.cosa = Dibujo.BUFANDA; }
+        else if (siente < 17) c.titulo = Idioma.t("Con chaqueta vas bien", "A jacket will do");
+        else if (siente < 23) c.titulo = Idioma.t("Manga larga y poco más", "Long sleeves are enough");
+        else if (siente < 31) { c.titulo = Idioma.t("Manga corta", "Short sleeves"); if (!noche) c.cosa = Dibujo.GAFAS; }
+        else { c.titulo = Idioma.t("Agua y sombra", "Water and shade"); if (!noche) c.cosa = Dibujo.GAFAS; }
+        if (uv >= 6 && c.cosa != Dibujo.PARAGUAS) { c.titulo += Idioma.t(", y crema solar", ", and sunscreen"); c.cosa = Dibujo.GAFAS; }
         c.duerme = noche && (h < 7 || h >= 23);
-        c.detalle = "Sensación de " + Math.round(siente) + "°. " + salir(o, dia, ahora);
+        c.detalle = Idioma.t("Sensación de ", "Feels like ") + Math.round(siente) + "°. " + salir(o, dia, ahora);
         return c;
     }
 
@@ -50,8 +50,8 @@ final class Consejo {
             }
             if (n > nota) { nota = n; mejor = h; seco = s; }
         }
-        if (mejor < 0) return dia == hoy ? "Por hoy ya queda poca luz." : "";
-        String rato = "de\u00a0" + mejor + ":00 a\u00a0" + (mejor + 3) + ":00";
-        return seco ? "Para salir, mejor " + rato + "." : "No se ve un rato seco; lo menos malo, " + rato + ".";
+        if (mejor < 0) return dia == hoy ? Idioma.t("Por hoy ya queda poca luz.", "Not much daylight left today.") : "";
+        String rato = Idioma.t("de\u00a0", "from\u00a0") + mejor + Idioma.t(":00 a\u00a0", ":00 to\u00a0") + (mejor + 3) + ":00";
+        return seco ? Idioma.t("Para salir, mejor ", "Best time to go out: ") + rato + "." : Idioma.t("No se ve un rato seco; lo menos malo, ", "No dry spell in sight; least bad, ") + rato + ".";
     }
 }

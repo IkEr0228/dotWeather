@@ -82,7 +82,7 @@ public class Widget extends AppWidgetProvider {
             Pintor.Hoja h = Pintor.pinta(c, f, Math.round(an * d), Math.round(al * d), fotogramas, fotogramas == 1);
             for (int i = 0; i < FOTOS.length; i++) v.setImageViewBitmap(FOTOS[i], h.fotos[i % h.fotos.length]);
             v.setContentDescription(android.R.id.background, f.lugar + ", "
-                + (f.estado.hayDatos ? f.estado.grados + " grados, " : "") + f.texto);
+                + (f.estado.hayDatos ? f.estado.grados + Idioma.t(" grados, ", " degrees, ") : "") + f.texto);
             // El paisaje abre la app; las barras y el botón se quedan en el widget
             v.setOnClickPendingIntent(android.R.id.background, PendingIntent.getActivity(c, 1000 + s,
                 new Intent(c, Inicio.class).putExtra("sitio", s).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP),

@@ -37,7 +37,7 @@ public final class Astro {
         return r;
     }
     public static String nombre(float f) {
-        String[] n = {"Luna nueva", "Luna creciente", "Cuarto creciente", "Gibosa creciente", "Luna llena", "Gibosa menguante", "Cuarto menguante", "Luna menguante"};
+        String[] n = {Idioma.t("Luna nueva", "New moon"), Idioma.t("Luna creciente", "Waxing crescent"), Idioma.t("Cuarto creciente", "First quarter"), Idioma.t("Gibosa creciente", "Waxing gibbous"), Idioma.t("Luna llena", "Full moon"), Idioma.t("Gibosa menguante", "Waning gibbous"), Idioma.t("Cuarto menguante", "Last quarter"), Idioma.t("Luna menguante", "Waning crescent")};
         // Las cuatro fases principales duran día y medio a cada lado
         for (int i = 0; i <= 4; i++) if (Math.abs(f - i / 4f) < .034f) return n[i % 4 * 2];
         return n[(int) (f * 4) % 4 * 2 + 1];

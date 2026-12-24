@@ -167,7 +167,7 @@ final class Tiempo {
     /** La pantalla para añadir un sitio, con la luz del que se estaba viendo. */
     static Foto fotoMas(Escena.Estado luz) {
         Foto f = new Foto();
-        f.texto = "Añadir un sitio";
+        f.texto = Idioma.t("Añadir un sitio", "Add a place");
         f.estado.cielo = luz.cielo; f.estado.momento = luz.momento;
         f.estado.hayDatos = false; f.estado.esqueleto = true;
         return f;
@@ -196,7 +196,7 @@ final class Tiempo {
             int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
             e.hora = h;
             e.momento = h < 7 || h > 20 ? Escena.NOCHE : h < 12 ? Escena.MANANA : Escena.DIA;
-            f.texto = prefs(c, sitio).getBoolean("fallo", false) ? "Sin conexión. Toca para reintentar" : "Buscando el tiempo…";
+            f.texto = prefs(c, sitio).getBoolean("fallo", false) ? Idioma.t("Sin conexión. Toca para reintentar", "Offline. Tap to try again") : Idioma.t("Buscando el tiempo…", "Getting the weather…");
             return f;
         }
         boolean hoy = dia == o.dia(ahora), presente = minuto < 0;
@@ -224,13 +224,13 @@ final class Tiempo {
         momentoDelDia(e, momento, s, q, dia > 0 ? o.pone(dia - 1) : q - 24 * HORA, dia + 1 < o.cuantos() ? o.sale(dia + 1) : s + 24 * HORA);
         f.texto = nombre(codigo, e.momento == Escena.NOCHE);
         if (e.cielo < Escena.CUBIERTO) {
-            if (e.momento == Escena.ALBA) f.texto = "Amanece " + reloj(s, o.zona);
-            if (e.momento == Escena.OCASO) f.texto = "Puesta " + reloj(q, o.zona);
+            if (e.momento == Escena.ALBA) f.texto = Idioma.t("Amanece ", "Sunrise ") + reloj(s, o.zona);
+            if (e.momento == Escena.OCASO) f.texto = Idioma.t("Puesta ", "Sunset ") + reloj(q, o.zona);
         }
         if (!hoy) { String d = fecha(momento, o.zona, true); f.texto = d.substring(0, 1).toUpperCase(Locale.ROOT) + d.substring(1) + ". " + f.texto; }
         if (ahora - o.bajado > 3 * HORA) {
             long hace = (ahora - o.bajado) / HORA;
-            f.texto += " · datos de hace " + (hace < 48 ? hace + " h" : hace / 24 + " días");
+            f.texto += Idioma.t(" · datos de hace ", " · data age: ") + (hace < 48 ? hace + " h" : hace / 24 + Idioma.t(" días", " days"));
         }
         return f;
     }
@@ -260,31 +260,31 @@ final class Tiempo {
     static String fecha(long ms, TimeZone z, boolean largo) {
         Calendar c = Calendar.getInstance(z);
         c.setTimeInMillis(ms);
-        String n = new String[]{"domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"}[c.get(Calendar.DAY_OF_WEEK) - 1];
+        String n = new String[]{Idioma.t("domingo", "Sunday"), Idioma.t("lunes", "Monday"), Idioma.t("martes", "Tuesday"), Idioma.t("miércoles", "Wednesday"), Idioma.t("jueves", "Thursday"), Idioma.t("viernes", "Friday"), Idioma.t("sábado", "Saturday")}[c.get(Calendar.DAY_OF_WEEK) - 1];
         return (largo ? n : n.substring(0, 3)) + " " + c.get(Calendar.DAY_OF_MONTH);
     }
 
     static String nombre(int c, boolean noche) {
         switch (c) {
-            case 0: return noche ? "Noche despejada" : "Despejado";
-            case 1: return "Casi despejado";
-            case 2: return "Nubes y claros";
-            case 3: return "Nublado";
-            case 45: return "Niebla";
-            case 48: return "Niebla helada";
-            case 51: case 53: case 55: return "Llovizna";
-            case 56: case 57: case 66: case 67: return "Lluvia helada";
-            case 61: return "Lluvia débil";
-            case 63: return "Lluvia";
-            case 65: return "Lluvia fuerte";
-            case 71: return "Nieve débil";
-            case 73: case 77: return "Nieve";
-            case 75: return "Nieve fuerte";
-            case 80: case 81: return "Chubascos";
-            case 82: return "Chubascos fuertes";
-            case 85: case 86: return "Chubascos de nieve";
-            case 95: return "Tormenta";
-            case 96: case 99: return "Tormenta con granizo";
+            case 0: return noche ? Idioma.t("Noche despejada", "Clear night") : Idioma.t("Despejado", "Clear");
+            case 1: return Idioma.t("Casi despejado", "Mostly clear");
+            case 2: return Idioma.t("Nubes y claros", "Partly cloudy");
+            case 3: return Idioma.t("Nublado", "Cloudy");
+            case 45: return Idioma.t("Niebla", "Fog");
+            case 48: return Idioma.t("Niebla helada", "Freezing fog");
+            case 51: case 53: case 55: return Idioma.t("Llovizna", "Drizzle");
+            case 56: case 57: case 66: case 67: return Idioma.t("Lluvia helada", "Freezing rain");
+            case 61: return Idioma.t("Lluvia débil", "Light rain");
+            case 63: return Idioma.t("Lluvia", "Rain");
+            case 65: return Idioma.t("Lluvia fuerte", "Heavy rain");
+            case 71: return Idioma.t("Nieve débil", "Light snow");
+            case 73: case 77: return Idioma.t("Nieve", "Snow");
+            case 75: return Idioma.t("Nieve fuerte", "Heavy snow");
+            case 80: case 81: return Idioma.t("Chubascos", "Showers");
+            case 82: return Idioma.t("Chubascos fuertes", "Heavy showers");
+            case 85: case 86: return Idioma.t("Chubascos de nieve", "Snow showers");
+            case 95: return Idioma.t("Tormenta", "Storm");
+            case 96: case 99: return Idioma.t("Tormenta con granizo", "Storm with hail");
             default: return "";
         }
     }

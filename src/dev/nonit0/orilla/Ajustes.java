@@ -82,7 +82,7 @@ public class Ajustes extends Activity {
             return in;
         });
 
-        titulo = Pixel.texto(this, widgetId == 0 ? "Tus sitios" : "¿Qué sitio pongo en este widget?", 28, Pixel.CLARO);
+        titulo = Pixel.texto(this, widgetId == 0 ? Idioma.t("Tus sitios", "Your places") : Idioma.t("¿Qué sitio pongo en este widget?", "Which place goes in this widget?"), 28, Pixel.CLARO);
         l.addView(titulo, medida(8));
         cuadros = new LinearLayout(this);
         cuadros.setOrientation(LinearLayout.VERTICAL);
@@ -92,7 +92,7 @@ public class Ajustes extends Activity {
         busca = new EditText(this);
         busca.setTypeface(Pintor.letra(this));
         busca.setTextSize(20);
-        busca.setHint("Busca una ciudad o un pueblo");
+        busca.setHint(Idioma.t("Busca una ciudad o un pueblo", "Search for a city or town"));
         busca.setHintTextColor(Pixel.color(4));
         busca.setTextColor(Pixel.color(5));
         busca.setSingleLine();
@@ -102,10 +102,10 @@ public class Ajustes extends Activity {
         busca.setOnEditorActionListener((v, a, e) -> { buscar(); return true; });
         l.addView(busca, medida(10));
         LinearLayout fila = new LinearLayout(this);
-        fila.addView(Pixel.boton(this, "Buscar", true, v -> buscar()), new LinearLayout.LayoutParams(0, -2, 1));
+        fila.addView(Pixel.boton(this, Idioma.t("Buscar", "Search"), true, v -> buscar()), new LinearLayout.LayoutParams(0, -2, 1));
         LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(0, -2, 1);
         q.leftMargin = dp(8);
-        fila.addView(Pixel.boton(this, "Usar mi ubicación", false, v -> ubicar()), q);
+        fila.addView(Pixel.boton(this, Idioma.t("Usar mi ubicación", "Use my location"), false, v -> ubicar()), q);
         l.addView(fila, medida(8));
         aviso = Pixel.texto(this, "", 18, Pixel.SUAVE);
         aviso.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -117,7 +117,7 @@ public class Ajustes extends Activity {
         paraBuscar = new View[]{busca, fila};
 
         if (widgetId == 0) {
-            l.addView(Pixel.texto(this, "El widget", 24, Pixel.CLARO), medida(32));
+            l.addView(Pixel.texto(this, Idioma.t("El widget", "The widget"), 24, Pixel.CLARO), medida(32));
             widgetT = Pixel.texto(this, "", 18, Pixel.SUAVE);
             l.addView(widgetT, medida(10));
             botones = new LinearLayout(this);
@@ -125,7 +125,7 @@ public class Ajustes extends Activity {
             l.addView(botones, medida(6));
         }
 
-        l.addView(Pixel.texto(this, "Versiones nuevas", 24, Pixel.CLARO), medida(32));
+        l.addView(Pixel.texto(this, Idioma.t("Versiones nuevas", "New versions"), 24, Pixel.CLARO), medida(32));
         versionT = Pixel.texto(this, "", 18, Pixel.SUAVE);
         versionT.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         l.addView(versionT, medida(10));
@@ -135,7 +135,7 @@ public class Ajustes extends Activity {
         l.addView(miraB, medida(8));
         if (getIntent().getBooleanExtra("buscar", false)) {
             // Se viene del «+»: solo el buscador, con el teclado listo
-            titulo.setText("Añadir un sitio");
+            titulo.setText(Idioma.t("Añadir un sitio", "Add a place"));
             for (int i = 0; i < l.getChildCount(); i++) {
                 View v = l.getChildAt(i);
                 if (v != titulo && v != busca && v != fila && v != aviso && v != lista) v.setVisibility(View.GONE);
@@ -162,15 +162,15 @@ public class Ajustes extends Activity {
 
     // ---------- versiones ----------
     private void pintaVersion(String nota) {
-        String v = Version.nueva(this), t = "Tienes la " + Version.mia(this) + (v == null ? "." : " y ya está la " + v + ".");
+        String v = Version.nueva(this), t = Idioma.t("Tienes la ", "You have ") + Version.mia(this) + (v == null ? "." : Idioma.t(" y ya está la ", " and there is a new one, ") + v + ".");
         boolean quiere = Version.quiereSola(this), sola = Version.sola(this);
-        if (sola) t += " Orilla mira una vez al día si hay otra y la instala sola cuando no la estás usando.";
-        else if (quiere) t += " Para que se instale sola, falta que dejes a Orilla instalar apps.";
-        else if (Version.puedeSola()) t += " Orilla puede instalar las nuevas sola. Android te pedirá una vez que la dejes instalar apps.";
+        if (sola) t += Idioma.t(" Orilla mira una vez al día si hay otra y la instala sola cuando no la estás usando.", " Orilla checks once a day and installs new ones by itself while you are not using it.");
+        else if (quiere) t += Idioma.t(" Para que se instale sola, falta que dejes a Orilla instalar apps.", " To install them by itself, Orilla still needs permission to install apps.");
+        else if (Version.puedeSola()) t += Idioma.t(" Orilla puede instalar las nuevas sola. Android te pedirá una vez que la dejes instalar apps.", " Orilla can install new ones by itself. Android will ask you once to let it install apps.");
         if (!Version.error.isEmpty()) nota = Version.error;
         versionT.setText(nota.isEmpty() ? t : t + "\n" + nota);
-        solaB.setText(sola ? "Dejar de instalarlas solas" : quiere ? "Dar el permiso" : "Instalarlas solas");
-        miraB.setText(v == null ? "Buscar versión nueva" : "Instalar la " + v);
+        solaB.setText(sola ? Idioma.t("Dejar de instalarlas solas", "Stop installing them automatically") : quiere ? Idioma.t("Dar el permiso", "Give permission") : Idioma.t("Instalarlas solas", "Install them automatically"));
+        miraB.setText(v == null ? Idioma.t("Buscar versión nueva", "Check for a new version") : Idioma.t("Instalar la ", "Install ") + v);
         miraB.setEnabled(true);
     }
     private void cambiaSola() {
@@ -180,7 +180,7 @@ public class Ajustes extends Activity {
         Tarea.programaVersion(this);
         if (quiere && !Version.permiso(this)) {
             try { startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()))); }
-            catch (android.content.ActivityNotFoundException e) { pintaVersion("Búscalo en los ajustes del móvil: «Instalar apps desconocidas»."); return; }
+            catch (android.content.ActivityNotFoundException e) { pintaVersion(Idioma.t("Búscalo en los ajustes del móvil: «Instalar apps desconocidas».", "Look for “Install unknown apps” in your phone settings.")); return; }
         }
         pintaVersion("");
     }
@@ -188,14 +188,14 @@ public class Ajustes extends Activity {
         boolean hay = Version.nueva(this) != null;
         Version.error = "";
         miraB.setEnabled(false);
-        miraB.setText(hay ? "Bajando…" : "Buscando…");
+        miraB.setText(hay ? Idioma.t("Bajando…", "Downloading…") : Idioma.t("Buscando…", "Searching…"));
         new Thread(() -> {
             String nota = "";
             if (hay) {
                 try { Version.instala(getApplicationContext(), true); return; }
-                catch (java.io.IOException e) { nota = "No he podido bajarla. Mira la conexión."; }
-            } else if (!Version.mira(getApplicationContext())) nota = "No he podido mirarlo. Prueba en un rato.";
-            else if (Version.nueva(this) == null) nota = "Es la última.";
+                catch (java.io.IOException e) { nota = Idioma.t("No he podido bajarla. Mira la conexión.", "Could not download it. Check your connection."); }
+            } else if (!Version.mira(getApplicationContext())) nota = Idioma.t("No he podido mirarlo. Prueba en un rato.", "Could not check. Try again in a while.");
+            else if (Version.nueva(this) == null) nota = Idioma.t("Es la última.", "You have the latest one.");
             String n = nota;
             runOnUiThread(() -> pintaVersion(n));
         }).start();
@@ -215,10 +215,10 @@ public class Ajustes extends Activity {
             v.setOnClickListener(x -> toca(sitio));
             f.addView(v, new FrameLayout.LayoutParams(-1, al));
             if (sitios.size() > 1 && widgetId == 0) {
-                TextView q = Pixel.boton(this, "Quitar", false, x -> quita(sitio));
+                TextView q = Pixel.boton(this, Idioma.t("Quitar", "Remove"), false, x -> quita(sitio));
                 q.setTextSize(17);
                 q.setMinHeight(dp(48));
-                q.setContentDescription("Quitar " + Tiempo.lugar(this, sitio));
+                q.setContentDescription(Idioma.t("Quitar ", "Remove ") + Tiempo.lugar(this, sitio));
                 FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
                 p.leftMargin = p.bottomMargin = dp(10);
                 f.addView(q, p);
@@ -228,13 +228,13 @@ public class Ajustes extends Activity {
             dibuja(v, sitio, an, al);
         }
         boolean caben = sitios.size() < Sitio.TOPE;
-        otro.setText(caben ? "Añadir otro" : "Ya tienes " + Sitio.TOPE + " sitios. Quita uno para añadir otro.");
+        otro.setText(caben ? Idioma.t("Añadir otro", "Add another") : Idioma.t("Ya tienes ", "You already have ") + Sitio.TOPE + Idioma.t(" sitios. Quita uno para añadir otro.", " places. Remove one to add another."));
         for (View v : paraBuscar) v.setVisibility(caben ? View.VISIBLE : View.GONE);
         if (botones == null) return;
-        widgetT.setText("Toca el paisaje para abrir la app, una barra para ver esa hora y el triángulo para pasar el día entero."
-            + (sitios.size() > 1 ? " Puedes poner uno por cada sitio." : " Con más sitios puedes poner varios a la vez."));
+        widgetT.setText(Idioma.t("Toca el paisaje para abrir la app, una barra para ver esa hora y el triángulo para pasar el día entero.", "Tap the landscape to open the app, a bar to see that hour and the triangle to play the whole day.")
+            + (sitios.size() > 1 ? Idioma.t(" Puedes poner uno por cada sitio.", " You can add one for each place.") : Idioma.t(" Con más sitios puedes poner varios a la vez.", " With more places you can have several at once.")));
         botones.removeAllViews();
-        for (int sitio : sitios) botones.addView(Pixel.boton(this, sitios.size() == 1 ? "Poner en la pantalla de inicio" : "Poner el de " + Tiempo.lugar(this, sitio), false, v -> ponWidget(sitio)), medida(8));
+        for (int sitio : sitios) botones.addView(Pixel.boton(this, sitios.size() == 1 ? Idioma.t("Poner en la pantalla de inicio", "Add to home screen") : Idioma.t("Poner el de ", "Add the one for ") + Tiempo.lugar(this, sitio), false, v -> ponWidget(sitio)), medida(8));
     }
     private void dibuja(ImageView v, int sitio, int an, int al) {
         if (taller.isShutdown()) return;
@@ -252,7 +252,7 @@ public class Ajustes extends Activity {
                     busca.setTextColor(Pixel.color(5)); busca.setHintTextColor(Pixel.color(4));
                     Pixel.tinta(fondo);
                 }
-                v.setContentDescription(f.lugar + ", " + (f.estado.hayDatos ? f.estado.grados + " grados, " : "") + f.texto);
+                v.setContentDescription(f.lugar + ", " + (f.estado.hayDatos ? f.estado.grados + Idioma.t(" grados, ", " degrees, ") : "") + f.texto);
             });
         });
     }
@@ -262,7 +262,7 @@ public class Ajustes extends Activity {
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
                 monta();
-                if (!bien) aviso.setText("No he podido bajar todos los datos. Mira la conexión.");
+                if (!bien) aviso.setText(Idioma.t("No he podido bajar todos los datos. Mira la conexión.", "Could not download all the data. Check your connection."));
             });
         }).start();
     }
@@ -280,31 +280,31 @@ public class Ajustes extends Activity {
         String n = Tiempo.lugar(this, sitio);
         Sitio.quita(this, sitio);
         monta();
-        aviso.setText("He quitado " + n + ". Si tenía widget, ahora enseña otro sitio.");
+        aviso.setText(Idioma.t("He quitado ", "Removed ") + n + Idioma.t(". Si tenía widget, ahora enseña otro sitio.", ". If it had a widget, it now shows another place."));
         Context c = getApplicationContext();
         new Thread(() -> Widget.pintaTodos(c)).start();
     }
 
     private void buscar() {
         String q = busca.getText().toString().trim();
-        if (q.length() < 2) { aviso.setText("Escribe al menos dos letras."); return; }
+        if (q.length() < 2) { aviso.setText(Idioma.t("Escribe al menos dos letras.", "Type at least two letters.")); return; }
         getSystemService(InputMethodManager.class).hideSoftInputFromWindow(busca.getWindowToken(), 0);
-        aviso.setText("Buscando…");
+        aviso.setText(Idioma.t("Buscando…", "Searching…"));
         lista.removeAllViews();
         new Thread(() -> {
             try {
-                JSONArray r = new JSONObject(Tiempo.baja("https://geocoding-api.open-meteo.com/v1/search?count=6&language=es&name=" + Uri.encode(q))).optJSONArray("results");
+                JSONArray r = new JSONObject(Tiempo.baja("https://geocoding-api.open-meteo.com/v1/search?count=6&language=" + Idioma.codigo() + "&name=" + Uri.encode(q))).optJSONArray("results");
                 runOnUiThread(() -> resultados(r, q));
             } catch (Exception e) {
-                runOnUiThread(() -> aviso.setText("No he podido buscar. Mira la conexión."));
+                runOnUiThread(() -> aviso.setText(Idioma.t("No he podido buscar. Mira la conexión.", "Could not search. Check your connection.")));
             }
         }).start();
     }
 
     private void resultados(JSONArray r, String q) {
         lista.removeAllViews();
-        if (r == null || r.length() == 0) { aviso.setText("No encuentro «" + q + "»."); return; }
-        aviso.setText("Elige una:");
+        if (r == null || r.length() == 0) { aviso.setText(Idioma.t("No encuentro «", "Nothing found for “") + q + Idioma.t("».", "”.")); return; }
+        aviso.setText(Idioma.t("Elige una:", "Choose one:"));
         for (int i = 0; i < r.length(); i++) {
             JSONObject o = r.optJSONObject(i);
             String nombre = o.optString("name"), zona = o.optString("admin1"), pais = o.optString("country");
@@ -319,13 +319,13 @@ public class Ajustes extends Activity {
         int s = Sitio.agrega(this, nombre, lat, lon);
         lista.removeAllViews();
         busca.setText("");
-        aviso.setText("Bajando los datos de " + nombre + "…");
+        aviso.setText(Idioma.t("Bajando los datos de ", "Downloading data for ") + nombre + "…");
         new Thread(() -> {
             boolean bien = Widget.refresca(getApplicationContext(), Collections.singleton(s), true, 10 * Tiempo.MINUTO);
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
                 if (bien) toca(s);
-                else { monta(); aviso.setText("He añadido " + nombre + ", pero no he podido bajar sus datos. Mira la conexión."); }
+                else { monta(); aviso.setText(Idioma.t("He añadido ", "Added ") + nombre + Idioma.t(", pero no he podido bajar sus datos. Mira la conexión.", ", but could not download its data. Check your connection.")); }
             });
         }).start();
     }
@@ -344,8 +344,8 @@ public class Ajustes extends Activity {
             } catch (SecurityException e) { /* ese proveedor pide ubicación exacta */ }
         }
         if (mejor != null && System.currentTimeMillis() - mejor.getTime() < 2 * Tiempo.HORA) { ponUbicacion(mejor); return; }
-        if (!m.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) { aviso.setText("Activa la ubicación del móvil o busca la ciudad."); return; }
-        aviso.setText("Buscando dónde estás…");
+        if (!m.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) { aviso.setText(Idioma.t("Activa la ubicación del móvil o busca la ciudad.", "Turn on location or search for the city.")); return; }
+        aviso.setText(Idioma.t("Buscando dónde estás…", "Finding where you are…"));
         LocationListener oye = new LocationListener() {
             @Override public void onLocationChanged(Location x) { hilo.removeCallbacksAndMessages("ubi"); m.removeUpdates(this); ponUbicacion(x); }
             @Override public void onStatusChanged(String p, int s, Bundle e) { }
@@ -353,17 +353,17 @@ public class Ajustes extends Activity {
             @Override public void onProviderDisabled(String p) { }
         };
         m.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 0, 0, oye);
-        hilo.postAtTime(() -> { m.removeUpdates(oye); aviso.setText("No doy con tu ubicación. Busca la ciudad."); }, "ubi", android.os.SystemClock.uptimeMillis() + 15000);
+        hilo.postAtTime(() -> { m.removeUpdates(oye); aviso.setText(Idioma.t("No doy con tu ubicación. Busca la ciudad.", "Could not find your location. Search for the city.")); }, "ubi", android.os.SystemClock.uptimeMillis() + 15000);
     }
     @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) {
         if (r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED) ubicar();
-        else aviso.setText("Sin permiso de ubicación. Busca la ciudad por su nombre.");
+        else aviso.setText(Idioma.t("Sin permiso de ubicación. Busca la ciudad por su nombre.", "No location permission. Search for the city by name."));
     }
     private void ponUbicacion(Location x) {
         new Thread(() -> {
-            String n = "Mi ubicación";
+            String n = Idioma.t("Mi ubicación", "My location");
             try {
-                List<Address> a = new Geocoder(this, new Locale("es")).getFromLocation(x.getLatitude(), x.getLongitude(), 1);
+                List<Address> a = new Geocoder(this, new Locale(Idioma.codigo())).getFromLocation(x.getLatitude(), x.getLongitude(), 1);
                 if (a != null && !a.isEmpty() && a.get(0).getLocality() != null) n = a.get(0).getLocality();
             } catch (Exception e) { /* sin nombre, pero las coordenadas valen */ }
             String nombre = n;
@@ -377,7 +377,7 @@ public class Ajustes extends Activity {
         PendingIntent p = PendingIntent.getBroadcast(this, sitio * 100 + 99, new Intent(this, Toque.class).putExtra("sitio", sitio).putExtra("hora", Toque.PUESTO),
             PendingIntent.FLAG_UPDATE_CURRENT | (android.os.Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0));
         if (!m.isRequestPinAppWidgetSupported() || !m.requestPinAppWidget(new ComponentName(this, Widget.class), null, p))
-            widgetT.setText("Tu pantalla de inicio no deja ponerlo desde aquí. Mantén pulsado un hueco, entra en Widgets y busca Orilla.");
+            widgetT.setText(Idioma.t("Tu pantalla de inicio no deja ponerlo desde aquí. Mantén pulsado un hueco, entra en Widgets y busca Orilla.", "Your home screen does not allow adding it from here. Long-press an empty spot, open Widgets and look for Orilla."));
     }
     // ---------- piezas ----------
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
