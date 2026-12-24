@@ -4,7 +4,22 @@
 
 Widget de Android con el tiempo en pixel art: un paisaje que cambia según la hora, el cielo y la fase de la luna. Datos de Open-Meteo, sin clave ni IA.
 
-<img src="app.png" width="300" alt="La app: el lago a la hora elegida, las horas del día y un consejo de abrigo">
+Hay cinco paisajes: lago, costa, ciudad, prado y desierto. Cada sitio coge el suyo, y se puede cambiar a mano.
+
+![Los cinco paisajes de día, al atardecer, de noche, con lluvia y con nieve](parajes.png)
+
+El widget va en tres tamaños y lleva la hora del móvil.
+
+![Los tres tamaños del widget: 2×2 y 4×4 con la ciudad, 4×2 con el desierto](widgets.png)
+
+Al tocarlo se abre la app, con el día por horas y un consejo de abrigo.
+
+<p>
+<img src="app.png" width="24%" alt="La app en Cádiz al atardecer, con el lago">
+<img src="app-ciudad.png" width="24%" alt="La app en Madrid, con la ciudad">
+<img src="app-desierto.png" width="24%" alt="La app en Merzouga, con el desierto">
+<img src="app-prado.png" width="24%" alt="La app en Madrid con el prado, elegido a mano">
+</p>
 
 ## Instalar
 
@@ -18,7 +33,7 @@ En el widget, el paisaje abre la app, cada barra enseña su hora y el triángulo
 
 Las temperaturas salen en °C o en °F y el viento en km/h o en mph según el país del móvil; se cambia en «Sitios y ajustes».
 
-Hay cinco paisajes: lago, costa, ciudad, prado y desierto. En la ciudad pasan coches y gente, en el prado pasta una cabra y por el desierto cruzan camellos. Cada sitio coge el suyo según tenga cerca mar o montañas, cuánta gente viva y lo que llueva; en «Sitios y ajustes» se puede poner otro a mano.
+En la ciudad pasan coches y gente, en el prado pasta una cabra y por el desierto cruzan camellos. Cada sitio coge el suyo según tenga cerca mar o montañas, cuánta gente viva y lo que llueva; en «Sitios y ajustes» se puede poner otro a mano.
 
 El sitio que añades con «Usar mi ubicación» va contigo: al abrir la app, si te has movido más de 6 km, cambia al lugar nuevo y a su paisaje.
 
