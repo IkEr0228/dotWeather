@@ -42,7 +42,7 @@ Typography uses OFL-licensed **Doto** (rounded dot-matrix figures), **Manrope** 
 Download `dotWeather.apk` from the [latest release](https://github.com/IkEr0228/dotWeather/releases/latest). Requires **Android 8.0 (API 26)** or newer.
 
 - Package ID is `dev.iker.dotweather` — it can be installed alongside the original Orilla app without conflict.
-- No accounts, no ads, no trackers, and no background auto-updater.
+- No accounts, no ads, and no trackers. Optional in-app update check fetches releases directly from `IkEr0228/dotWeather` on GitHub and verifies APK signature & version before installing.
 - Approximate location permission is optional and requested only when tapping **Use location**.
 
 ## Privacy
@@ -51,6 +51,7 @@ Download `dotWeather.apk` from the [latest release](https://github.com/IkEr0228/
 
 - **[Open-Meteo](https://open-meteo.com/en/terms)**: rounded coordinates (~1 km precision) for weather forecast, air quality (CAMS), elevation, and geocoding search. Custom place labels ("Home", "Work") never leave the device.
 - **Android Geocoder**: approximate coordinates only when using **Use location**, to resolve the city name.
+- **GitHub (`IkEr0228/dotWeather`)**: a `HEAD` request to `/releases/latest` (at most once per hour when opening the app, or daily if auto-updates are enabled) to check for a new release and download `dotWeather.apk`. Zero user data is sent.
 
 ## Build & Test
 

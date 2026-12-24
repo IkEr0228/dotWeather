@@ -53,7 +53,8 @@ public class Ajustes extends Activity {
     private final ExecutorService taller = Executors.newSingleThreadExecutor();
     private View[] paraBuscar;
     private ScrollView fondo;
-    private TextView aviso;
+    private TextView aviso, versionBadge, versionT, solaB, miraB;
+    private View versionDot;
     private int widgetId;
     private final Handler hilo = new Handler(Looper.getMainLooper());
     private int paso = 0;
@@ -152,6 +153,34 @@ public class Ajustes extends Activity {
             idiomaFila = pistaSegmentada();
             l.addView(idiomaFila, medida(12));
             montaIdioma();
+
+            l.addView(Pixel.sansMed(this, Idioma.t("Actualizaciones", "Updates", "Обновления"), 16, Tema.FG), medida(24));
+            LinearLayout vCard = new LinearLayout(this);
+            vCard.setOrientation(LinearLayout.VERTICAL);
+            vCard.setPadding(dp(16), dp(16), dp(16), dp(16));
+            vCard.setBackground(Tema.Caja.card(this));
+
+            LinearLayout vHead = new LinearLayout(this);
+            vHead.setGravity(Gravity.CENTER_VERTICAL);
+            versionDot = new Tema.LiveDot(this, 8, Tema.RED);
+            LinearLayout.LayoutParams vdp = new LinearLayout.LayoutParams(-2, -2);
+            vdp.rightMargin = dp(8);
+            vHead.addView(versionDot, vdp);
+            versionBadge = Pixel.mono(this, "", 12, Tema.FG);
+            vHead.addView(versionBadge);
+            vCard.addView(vHead);
+
+            versionT = Pixel.sans(this, "", 13, Tema.SECONDARY);
+            versionT.setLineSpacing(dp(2), 1f);
+            versionT.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+            vCard.addView(versionT, medida(8));
+
+            miraB = Pixel.boton(this, "", false, v -> version());
+            vCard.addView(miraB, medida(12));
+
+            solaB = Pixel.boton(this, "", false, v -> cambiaSola());
+            if (Version.puedeSola()) vCard.addView(solaB, medida(8));
+            l.addView(vCard, medida(12));
         }
 
         if (getIntent().getBooleanExtra("buscar", false)) {
@@ -168,14 +197,81 @@ public class Ajustes extends Activity {
         refresca(10 * Tiempo.MINUTO);
     }
 
-    @Override protected void onStop() { super.onStop(); if (oye != null) { paraUbicacion(); aviso.setText(""); } }
+    @Override protected void onStart() { super.onStart(); Version.delante++; }
+    @Override protected void onStop() { super.onStop(); Version.delante--; if (oye != null) { paraUbicacion(); aviso.setText(""); } }
     @Override protected void onResume() {
         super.onResume();
         hilo.post(anima);
         if (unidades != null) montaUnidades();
+        if (versionT != null) {
+            Version.oyente = () -> pintaVersion("");
+            Tarea.programaVersion(this);
+            pintaVersion("");
+        }
     }
-    @Override protected void onPause() { super.onPause(); hilo.removeCallbacks(anima); }
+    @Override protected void onPause() { super.onPause(); hilo.removeCallbacks(anima); Version.oyente = null; }
     @Override protected void onDestroy() { super.onDestroy(); paraUbicacion(); taller.shutdownNow(); }
+
+    // ---------- versiones ----------
+    private void pintaVersion(String nota) {
+        if (versionT == null || isDestroyed()) return;
+        String mia = Version.mia(this), v = Version.nueva(this);
+        boolean hay = v != null;
+        versionDot.setVisibility(hay ? View.VISIBLE : View.GONE);
+        versionBadge.setText(hay ? "v" + mia + " → v" + v : "v" + mia + " · GitHub");
+        boolean quiere = Version.quiereSola(this), sola = Version.sola(this);
+        String t = hay
+            ? Idioma.t("Hay una versión nueva disponible en IkEr0228/dotWeather.", "A new release is available from IkEr0228/dotWeather.", "Доступен новый релиз в IkEr0228/dotWeather.")
+            : Idioma.t("Comprueba si hay versiones nuevas en GitHub.", "Check for new releases on GitHub.", "Проверка новых релизов на GitHub.");
+        if (sola) t += " " + Idioma.t("Se comprueba una vez al día y se instala sola.", "Checks once a day and installs automatically.", "Проверка раз в день с автоматической установкой.");
+        else if (quiere) t += " " + Idioma.t("Falta permiso para instalar apps desconocidas.", "Needs permission to install unknown apps.", "Нужно разрешение на установку приложений.");
+        if (!Version.error.isEmpty()) nota = Version.error;
+        versionT.setText(nota.isEmpty() ? t : t + "\n" + nota);
+        solaB.setText(sola
+            ? Idioma.t("Desactivar autoactualización", "Disable auto-updates", "Выключить автообновление")
+            : quiere ? Idioma.t("Dar permiso", "Grant permission", "Дать разрешение")
+            : Idioma.t("Instalar automáticamente", "Install automatically", "Автообновление"));
+        miraB.setText(hay
+            ? Idioma.t("Instalar v", "Install v", "Установить v") + v
+            : Idioma.t("Buscar actualización", "Check for updates", "Проверить обновления"));
+        miraB.setBackground(hay ? Tema.Caja.btnPrimary(this) : Tema.Caja.btnSecondary(this));
+        miraB.setTextColor(hay ? Tema.INK : Tema.FG);
+        miraB.setEnabled(true);
+    }
+
+    private void cambiaSola() {
+        boolean quiere = !Version.sola(this);
+        Version.prefs(this).edit().putBoolean("sola", quiere).commit();
+        Tarea.programaVersion(this);
+        if (quiere && !Version.permiso(this)) {
+            try { startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()))); }
+            catch (android.content.ActivityNotFoundException e) {
+                pintaVersion(Idioma.t("Actívalo en Ajustes: «Instalar apps desconocidas».", "Enable “Install unknown apps” in system settings.", "Включи «Установка неизвестных приложений» в настройках Android."));
+                return;
+            }
+        }
+        pintaVersion("");
+    }
+
+    private void version() {
+        boolean hay = Version.nueva(this) != null;
+        Version.error = "";
+        miraB.setEnabled(false);
+        miraB.setText(hay ? Idioma.t("Descargando…", "Downloading…", "Загрузка…") : Idioma.t("Buscando…", "Checking…", "Проверка…"));
+        new Thread(() -> {
+            String nota = "";
+            if (hay) {
+                try { Version.instala(getApplicationContext(), true); return; }
+                catch (java.io.IOException e) { nota = Version.motivo(e); }
+            } else if (!Version.mira(getApplicationContext())) {
+                nota = Idioma.t("No se pudo comprobar. Revisa la conexión.", "Could not check. Check your connection.", "Не удалось проверить. Проверь соединение.");
+            } else if (Version.nueva(this) == null) {
+                nota = Idioma.t("Tienes la última versión.", "You are on the latest version.", "У тебя последняя версия.");
+            }
+            String n = nota;
+            runOnUiThread(() -> pintaVersion(n));
+        }).start();
+    }
 
     // ---------- sitios ----------
     private void monta() {

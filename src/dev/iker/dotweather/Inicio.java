@@ -1,13 +1,17 @@
 package dev.iker.dotweather;
 
 import android.app.Activity;
+import android.app.Dialog;
 import android.content.Intent;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
@@ -47,7 +51,10 @@ public class Inicio extends Activity {
     private final TextView[] medLabel = new TextView[6], medVal = new TextView[6], medUnit = new TextView[6], medSub = new TextView[6];
     private final Pixel.Dibu[] med = new Pixel.Dibu[6];
     private View[] conDatos;
-    private LinearLayout mas, aviso, tituloDiaFila;
+    private LinearLayout nueva, mas, aviso, tituloDiaFila;
+    private TextView nuevaT, nuevaB;
+    private Dialog ventana;
+    private TextView ventanaT, ventanaB;
 
     private final Runnable avanza = new Runnable() {
         @Override public void run() {
@@ -149,18 +156,88 @@ public class Inicio extends Activity {
             int s = Sitio.aqui(this);
             runOnUiThread(() -> { if (visible && sitio == s) { o = null; dia = minuto = -1; diaPintado = -9; bajando = -1; pinta(); actualiza(0); } });
         }).start();
+        Version.oyente = this::pintaNueva;
+        pintaNueva();
+        if (Version.tocaMirar(this)) new Thread(() -> { Version.mira(getApplicationContext()); runOnUiThread(this::pintaNueva); }).start();
     }
-    @Override protected void onStop() { super.onStop(); if (!vuelve && !isChangingConfigurations()) deWidget = 0; }
+    @Override protected void onStart() { super.onStart(); Version.delante++; }
+    @Override protected void onStop() { super.onStop(); Version.delante--; if (!vuelve && !isChangingConfigurations()) deWidget = 0; }
     @Override protected void onPause() {
         super.onPause();
         visible = false;
         android.content.Context c = getApplicationContext();
         int w = deWidget, s = sitio;
         if (sitios.contains(s)) new Thread(() -> Widget.sigue(c, w, s)).start();
+        Version.oyente = null;
         para();
         paisaje.anima(false);
     }
-    @Override protected void onDestroy() { super.onDestroy(); paisaje.cierra(); }
+    @Override protected void onDestroy() { super.onDestroy(); paisaje.cierra(); if (ventana != null) ventana.dismiss(); }
+
+    private void pintaNueva() {
+        if (isDestroyed()) return;
+        String v = Version.nueva(this);
+        nueva.setVisibility(v == null ? View.GONE : View.VISIBLE);
+        if (v == null) return;
+        nuevaT.setText(Idioma.t("Nueva versión disponible: v", "New version available: v", "Доступно обновление: v") + v
+            + (Version.error.isEmpty() ? "" : "\n" + Version.error));
+        nuevaB.setText(Idioma.t("Instalar v", "Install v", "Установить v") + v);
+        nuevaB.setEnabled(true);
+        if (ventana == null && visible && Version.avisa(this)) abreVentana();
+        if (ventana == null) return;
+        ventanaT.setText(Version.error.isEmpty()
+            ? Idioma.t("Disponible v" + v + " (tienes v" + Version.mia(this) + "). Tus sitios y widgets se mantienen.",
+                "Version " + v + " is out (you have " + Version.mia(this) + "). Your places and widgets stay intact.",
+                "Вышла версия " + v + " (установлена " + Version.mia(this) + "). Все места и виджеты сохранятся.")
+            : Version.error);
+        ventanaB.setText(Idioma.t("Actualizar", "Update", "Обновить"));
+        ventanaB.setEnabled(true);
+    }
+
+    private void abreVentana() {
+        ventana = new Dialog(this);
+        ventana.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(dp(20), dp(20), dp(20), dp(20));
+        l.setBackground(Tema.Caja.dialog(this));
+        LinearLayout fila = new LinearLayout(this);
+        fila.setGravity(Gravity.CENTER_VERTICAL);
+        fila.addView(new Tema.LiveDot(this, 8, Tema.RED));
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, -2, 1);
+        tp.leftMargin = dp(12);
+        fila.addView(Pixel.sansMed(this, Idioma.t("Actualización disponible", "Update available", "Доступно обновление"), 18, Tema.FG), tp);
+        l.addView(fila);
+        ventanaT = Pixel.sans(this, "", 14, Tema.SECONDARY);
+        ventanaT.setLineSpacing(dp(2), 1f);
+        ventanaT.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        l.addView(ventanaT, mide(12));
+        ventanaB = Pixel.boton(this, "", true, v -> instala());
+        l.addView(ventanaB, mide(16));
+        l.addView(Pixel.boton(this, Idioma.t("Ahora no", "Not now", "Позже"), false, v -> ventana.cancel()), mide(8));
+        l.addView(Pixel.boton(this, Idioma.t("Omitir esta versión", "Skip this version", "Пропустить версию"), false, v -> { Version.calla(this); ventana.cancel(); }), mide(8));
+        ScrollView caja = new ScrollView(this);
+        caja.addView(l);
+        ventana.setContentView(caja);
+        ventana.setOnCancelListener(d -> { Version.pospuesta = Version.nueva(this); ventana = null; });
+        Window w = ventana.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(0));
+            w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            w.setDimAmount(.65f);
+        }
+        ventana.show();
+        if (w != null) w.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels - dp(32), dp(400)), -2);
+    }
+
+    private void instala() {
+        for (TextView b : new TextView[]{nuevaB, ventanaB}) if (b != null) { b.setEnabled(false); b.setText(Idioma.t("Descargando…", "Downloading…", "Загрузка…")); }
+        Version.error = "";
+        new Thread(() -> {
+            try { Version.instala(getApplicationContext(), true); }
+            catch (java.io.IOException e) { runOnUiThread(() -> { Version.error = Version.motivo(e); pintaNueva(); }); }
+        }).start();
+    }
 
     private void actualiza(long caduca) {
         if (bajando == sitio) return;
@@ -269,6 +346,21 @@ public class Inicio extends Activity {
     }
 
     private void montaContenido() {
+        nueva = tarjeta(LinearLayout.VERTICAL);
+        LinearLayout nuevaTop = new LinearLayout(this);
+        nuevaTop.setGravity(Gravity.CENTER_VERTICAL);
+        nuevaTop.addView(new Tema.LiveDot(this, 8, Tema.RED));
+        nuevaT = Pixel.sansMed(this, "", 14, Tema.FG);
+        nuevaT.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        LinearLayout.LayoutParams ntp = new LinearLayout.LayoutParams(0, -2, 1);
+        ntp.leftMargin = dp(12);
+        nuevaTop.addView(nuevaT, ntp);
+        nuevaB = Pixel.boton(this, "", true, v -> instala());
+        nueva.addView(nuevaTop);
+        nueva.addView(nuevaB, mide(12));
+        nueva.setVisibility(View.GONE);
+        contenido.addView(nueva, mide(8));
+
         vacio = Pixel.sans(this, Idioma.t(
             "Sin datos todavía. El tiempo aparecerá aquí en cuanto haya conexión.",
             "No data yet. The weather will appear here once you are online.",
