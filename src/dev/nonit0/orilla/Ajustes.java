@@ -40,7 +40,7 @@ import org.json.JSONObject;
 /** Sitios, widget y versión. También es la pantalla de configuración del widget. */
 public class Ajustes extends Activity {
     private EditText busca;
-    private LinearLayout lista, cuadros, paisajes, botones, unidades, distancias;
+    private LinearLayout lista, cuadros, paisajes, botones, unidades, distancias, reloj;
     /** Tamaño elegido para el widget nuevo: posición en Widget.TAMANOS. */
     private int tamano = 2;
     private TextView titulo, otro, paisajeT, paisajeD, widgetT;
@@ -137,6 +137,8 @@ public class Ajustes extends Activity {
             l.addView(unidades, medida(10));
             distancias = new LinearLayout(this);
             l.addView(distancias, medida(8));
+            reloj = new LinearLayout(this);
+            l.addView(reloj, medida(8));
             montaUnidades();
         }
 
@@ -316,6 +318,17 @@ public class Ajustes extends Activity {
         boolean mi = Tiempo.enMillas(this);
         opcion(distancias, "km/h", Idioma.t("Kilómetros", "Kilometers"), !mi, () -> { Tiempo.ponMillas(this, false); montaUnidades(); });
         opcion(distancias, "mph", Idioma.t("Millas", "Miles"), mi, () -> { Tiempo.ponMillas(this, true); montaUnidades(); });
+        reloj.removeAllViews();
+        boolean en24 = Tiempo.en24(this);
+        opcion(reloj, "24 h", Idioma.t("Reloj de 24 horas", "24-hour clock"), en24, () -> ponHora(true));
+        opcion(reloj, "12 h", Idioma.t("Reloj de 12 horas", "12-hour clock"), !en24, () -> ponHora(false));
+    }
+    private void ponHora(boolean en24) {
+        Tiempo.pon24(this, en24);
+        montaUnidades();
+        monta();
+        Context c = getApplicationContext();
+        new Thread(() -> Widget.pintaTodos(c)).start();
     }
     private void ponUnidad(boolean f) {
         Tiempo.ponFahrenheit(this, f);

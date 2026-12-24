@@ -51,7 +51,7 @@ final class Consejo {
             if (n > nota) { nota = n; mejor = h; seco = s; }
         }
         if (mejor < 0) return dia == hoy ? Idioma.t("Por hoy ya queda poca luz.", "Not much daylight left today.") : "";
-        String rato = Idioma.t("de\u00a0", "from\u00a0") + mejor + Idioma.t(":00 a\u00a0", ":00 to\u00a0") + (mejor + 3) + ":00";
+        String rato = Idioma.t("de\u00a0", "from\u00a0") + Tiempo.hora(mejor) + Idioma.t(" a\u00a0", " to\u00a0") + Tiempo.hora(mejor + 3);
         return seco ? Idioma.t("Para salir, mejor ", "Best time to go out: ") + rato + "." : Idioma.t("No se ve un rato seco; lo menos malo, ", "No dry spell in sight; least bad, ") + rato + ".";
     }
 }

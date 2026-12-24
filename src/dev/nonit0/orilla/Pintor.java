@@ -125,10 +125,13 @@ final class Pintor {
         p.setTextAlign(Paint.Align.CENTER);
         p.setTextSize(9 * s);
         p.setColor(medio);
-        for (int h = 0; h < 24; h += 6) cv.drawText(h + ":00", Math.max(esc.centroBarra(h), esc.margen + 8) * s, H - 5 * s, p);
+        for (int h = 0; h < 24; h += 6) {
+            String t = Tiempo.hora(h);
+            cv.drawText(t, Math.max(esc.centroBarra(h) * s, esc.margen * s + p.measureText(t) / 2), H - 5 * s, p);
+        }
         p.setColor(claro);
         p.setTextSize(11 * s);
-        float x = Math.max(esc.margen + 8, Math.min(esc.w - esc.margen - 8, esc.centroBarra(f.estado.hora))) * s;
+        float medioReloj = p.measureText(f.reloj) / 2, x = Math.max(esc.margen * s + medioReloj, Math.min((esc.w - esc.margen) * s - medioReloj, esc.centroBarra(f.estado.hora) * s));
         cv.drawText(f.reloj, x, (esc.baseBarras() - 21) * s, p);
     }
 

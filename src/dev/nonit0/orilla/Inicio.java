@@ -504,12 +504,12 @@ public class Inicio extends Activity {
             boolean noche = o.noche(o.momento(d, h * 60));
             LinearLayout c = (LinearLayout) celdas.get(h);
             double p = o.v("precipitation_probability", i);
-            ((TextView) c.getChildAt(0)).setText(h + ":00");
+            ((TextView) c.getChildAt(0)).setText(Tiempo.hora(h));
             ((Pixel.Dibu) c.getChildAt(1)).pon(w -> Dibujo.tiempo(cod, noche));
             ((TextView) c.getChildAt(2)).setText(grados(o.v("temperature_2m", i)));
             ((TextView) c.getChildAt(3)).setText(p >= 5 ? Math.round(p) + " %" : " ");
             c.getChildAt(3).setVisibility(moja ? View.VISIBLE : View.GONE);
-            c.setContentDescription(h + ":00, " + Tiempo.nombre(cod, noche) + ", " + grados(o.v("temperature_2m", i)) + (p >= 5 ? Idioma.t(", lluvia ", ", rain ") + Math.round(p) + " %" : ""));
+            c.setContentDescription(Tiempo.hora(h) + ", " + Tiempo.nombre(cod, noche) + ", " + grados(o.v("temperature_2m", i)) + (p >= 5 ? Idioma.t(", lluvia ", ", rain ") + Math.round(p) + " %" : ""));
         }
     }
 

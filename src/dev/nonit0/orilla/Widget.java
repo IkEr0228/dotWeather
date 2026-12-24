@@ -111,6 +111,10 @@ public class Widget extends AppWidgetProvider {
             v.setViewVisibility(R.id.reloj, f.estado.esqueleto ? View.GONE : View.VISIBLE);
             v.setTextViewTextSize(R.id.reloj, TypedValue.COMPLEX_UNIT_PX, al * d * h.letraReloj);
             v.setTextColor(R.id.reloj, h.colorReloj);
+            // Sin nada elegido, el reloj sigue al móvil; si no, los dos formatos llevan el elegido
+            boolean fijo = Tiempo.horaElegida(c), en24 = Tiempo.en24(c);
+            v.setCharSequence(R.id.reloj, "setFormat24Hour", fijo && !en24 ? "h:mm" : "H:mm");
+            v.setCharSequence(R.id.reloj, "setFormat12Hour", fijo && en24 ? "H:mm" : "h:mm");
             v.setViewPadding(R.id.cajareloj, Math.round(an * d * h.margenReloj), Math.round(al * d * (h.baseReloj - h.letraReloj * .93f)), 0, 0);
             boolean barras = h.conBarras && f.estado.temps != null;
             v.setViewVisibility(R.id.horas, barras ? View.VISIBLE : View.INVISIBLE);

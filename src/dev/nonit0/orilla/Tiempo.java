@@ -239,7 +239,28 @@ final class Tiempo {
         return (v < 1 ? String.format(Locale.ROOT, "%.1f", v).replace(".", Idioma.t(",", ".")) : String.valueOf(Math.round(v))) + " mi";
     }
 
+    // Y con las horas: todas las que se enseñan salen de aquí
+    private static volatile boolean doce;
+    /** Lo elegido en los ajustes o, si no se ha tocado, lo que tenga puesto el móvil. */
+    static boolean en24(Context c) {
+        boolean si = c.getSharedPreferences("sitios", Context.MODE_PRIVATE).getBoolean("en24", android.text.format.DateFormat.is24HourFormat(c));
+        doce = !si;
+        return si;
+    }
+    static boolean horaElegida(Context c) { return c.getSharedPreferences("sitios", Context.MODE_PRIVATE).contains("en24"); }
+    static void pon24(Context c, boolean si) {
+        c.getSharedPreferences("sitios", Context.MODE_PRIVATE).edit().putBoolean("en24", si).commit();
+        doce = !si;
+    }
+    /** «17:05» o «5:05 pm», con espacio duro para que no se parta. */
+    static String hora(int h, int m) {
+        return doce ? String.format(Locale.ROOT, "%d:%02d\u00a0%s", (h + 11) % 12 + 1, m, h % 24 < 12 ? "am" : "pm") : String.format(Locale.ROOT, "%d:%02d", h, m);
+    }
+    /** Hora en punto: «17:00» o «5 pm». */
+    static String hora(int h) { return doce ? (h + 11) % 12 + 1 + (h % 24 < 12 ? "\u00a0am" : "\u00a0pm") : h + ":00"; }
+
     static Datos datos(Context c, int s) {
+        en24(c);
         enFahrenheit(c);
         enMillas(c);
         try { return new Datos(prefs(c, s)); } catch (JSONException | RuntimeException e) { return null; }
@@ -298,7 +319,7 @@ final class Tiempo {
         }
         e.hora = h;
         e.ahora = hoy ? o.hora(ahora) : -1;
-        f.reloj = String.format(Locale.ROOT, "%d:%02d", h, presente ? 0 : minuto % 60);
+        f.reloj = hora(h, presente ? 0 : minuto % 60);
         long momento = presente ? ahora : o.momento(dia, minuto);
         int codigo = (int) o.v("weather_code", i);
         double grados = o.v("temperature_2m", i), sig = o.v("temperature_2m", i + 1);
@@ -342,7 +363,7 @@ final class Tiempo {
     static String reloj(long ms, TimeZone z) {
         Calendar c = Calendar.getInstance(z);
         c.setTimeInMillis(ms);
-        return String.format(Locale.ROOT, "%d:%02d", c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE));
+        return hora(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE));
     }
 
     /** «jueves 24» o «jue 24». */
